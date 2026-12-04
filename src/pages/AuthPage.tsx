@@ -180,6 +180,11 @@ export default function AuthPage({initialEmail = "", workspaceName, allowSignUp 
           </div>
         </div>
       </motion.div>
+      {/* dados da empresa visíveis: a verificação da Meta confere o site contra o cartão CNPJ */}
+      <footer className="absolute bottom-3 inset-x-0 px-4 text-center text-[11px] leading-relaxed text-muted-foreground">
+        Central do Gestor · 56.603.729 ARTHUR SEABRA ESPESCHIT DE JESUS · CNPJ 56.603.729/0001-07 · Contagem/MG
+        {' · '}<a href="https://lp.centraldogestor.site" className="hover:underline">Sobre e políticas</a>
+      </footer>
     </div>
   );
 }
