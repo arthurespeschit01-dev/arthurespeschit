@@ -60,3 +60,10 @@ describe('acesso', () => {
     expect(arquivos).not.toContain('.env');
   });
 });
+
+describe('config.toml igual à produção', () => {
+  // estas funções autenticam por conta própria; sem verify_jwt=false um deploy pela CLI derruba webhooks e links públicos
+  it.each(['agency-portal', 'agency-calendar', 'agency-whatsapp', 'asaas-webhook', 'central-mcp', 'google-ads-auth-callback', 'meta-auth-callback', 'verificar-notificacoes', 'workspace-operations', 'workspace-invite-signup'])('%s com verify_jwt = false', (f) => {
+    expect(ler('supabase/config.toml')).toMatch(new RegExp(`\\[functions\\.${f}\\]\\s*verify_jwt = false`));
+  });
+});
