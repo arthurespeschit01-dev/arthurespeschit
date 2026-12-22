@@ -29,7 +29,8 @@ export default function WorkspaceIntegrations({
 }) {
   const { user } = useAuth();
   const [pairLink, setPairLink] = useState("");
-  const [waTab, setWaTab] = useState<"qr" | "official">("qr");
+  const [waTab, setWaTab] = useState<"qr" | "official" | "ycloud">("qr");
+  const [ycPhone, setYcPhone] = useState(""), [ycKey, setYcKey] = useState("");
   const [instance, setInstance] = useState(""),
     [token, setToken] = useState(""),
     [stage, setStage] = useState(stages[0]?.id || ""),
@@ -48,7 +49,7 @@ export default function WorkspaceIntegrations({
         };
         whatsapp: {
           instance_id: string;
-          transport?: "wapi" | "cloud";
+          transport?: "wapi" | "cloud" | "ycloud";
           cloud_phone_id?: string;
           coexistence?: boolean;
           enabled: boolean;
@@ -62,6 +63,7 @@ export default function WorkspaceIntegrations({
   });
   useEffect(() => {
     if (q.data?.whatsapp?.transport === "cloud") setWaTab("official");
+    if (q.data?.whatsapp?.transport === "ycloud") setWaTab("ycloud");
   }, [q.data?.whatsapp?.transport]);
   const status = useQuery({
     queryKey: ["workspace-whatsapp-status", user?.id, workspace],
@@ -108,6 +110,7 @@ export default function WorkspaceIntegrations({
       if (action === "generate_whatsapp_pair_link" && r.url) setPairLink(r.url);
       if (["save_whatsapp", "disconnect_whatsapp"].includes(action))
         setPairLink("");
+      if (action === "save_ycloud") setYcKey("");
       setQr(r.qrcode || null);
       setToken("");
       setMessage(
@@ -174,6 +177,15 @@ export default function WorkspaceIntegrations({
             >
               API Oficial (Meta)
             </Button>
+            <Button
+              role="tab"
+              aria-selected={waTab === "ycloud"}
+              variant={waTab === "ycloud" ? "secondary" : "ghost"}
+              size="sm"
+              onClick={() => setWaTab("ycloud")}
+            >
+              Oficial via YCloud
+            </Button>
           </div>
         </>
       )}
@@ -234,20 +246,91 @@ export default function WorkspaceIntegrations({
             )}
         </>
       )}
+      {kind === "whatsapp" && waTab === "ycloud" && (
+        <section className="border rounded-xl p-4 bg-card space-y-3">
+          <h3 className="font-semibold">WhatsApp oficial via YCloud</h3>
+          <p className="text-sm text-muted-foreground">
+            Conecte o número no painel da YCloud (parceira oficial da Meta). Depois, informe aqui o número e a chave da API. A Central registra o recebimento das mensagens sozinha.
+          </p>
+          <p className="text-sm">
+            {q.data?.whatsapp?.transport === "ycloud"
+              ? status.data?.connected
+                ? "● Conectado · " + status.data.phone
+                : q.data.whatsapp.enabled
+                  ? "Aguardando o número ficar ativo na YCloud"
+                  : "Conexão desativada"
+              : q.data?.whatsapp?.enabled
+                ? "Outra conexão está ativa. Desconecte-a antes de usar a YCloud."
+                : "Nenhuma conexão YCloud configurada."}
+          </p>
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act("save_ycloud", { phone: ycPhone, api_key: ycKey });
+            }}
+          >
+            <Input
+              aria-label="Número na YCloud"
+              autoComplete="off"
+              inputMode="tel"
+              placeholder="Número com DDI e DDD, ex.: 5531999999999"
+              required
+              value={ycPhone}
+              onChange={(e) => setYcPhone(e.target.value)}
+            />
+            <Input
+              aria-label="Chave da API YCloud"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Chave da API (não será exibida depois de salvar)"
+              required
+              value={ycKey}
+              onChange={(e) => setYcKey(e.target.value)}
+            />
+            <Button
+              disabled={
+                busy ||
+                !stage ||
+                (!!q.data?.whatsapp?.enabled && q.data.whatsapp.transport !== "ycloud")
+              }
+            >
+              Salvar e conectar
+            </Button>
+          </form>
+          {q.data?.whatsapp?.transport === "ycloud" && q.data.whatsapp.enabled && (
+            <div className="flex gap-2 flex-wrap">
+              <Button variant="outline" disabled={busy} onClick={() => void status.refetch()}>
+                Verificar conexão
+              </Button>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  if (window.confirm(`Desativar a conexão YCloud ${primary ? "da Central" : "nesta subconta"}? O histórico será preservado.`))
+                    void act("disconnect_whatsapp");
+                }}
+              >
+                Desconectar YCloud
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
       {kind === "whatsapp" && waTab === "qr" && (
         <section className="border rounded-xl p-4 bg-card space-y-3">
           <h3 className="font-semibold">Conexões · WhatsApp por QR Code</h3>
-          {q.data?.whatsapp?.transport === "cloud" &&
+          {(q.data?.whatsapp?.transport ?? "wapi") !== "wapi" &&
             q.data.whatsapp.enabled && (
               <p className="text-sm">
-                A API oficial está ativa. Desconecte-a na outra aba antes de
+                Uma conexão oficial está ativa. Desconecte-a na outra aba antes de
                 configurar o QR Code.
               </p>
             )}
           <p className="text-sm">
-            {status.data?.connected && q.data?.whatsapp?.transport !== "cloud"
+            {status.data?.connected && (q.data?.whatsapp?.transport ?? "wapi") === "wapi"
               ? "● Conectado · " + status.data.phone
-              : q.data?.whatsapp?.transport === "cloud"
+              : (q.data?.whatsapp?.transport ?? "wapi") !== "wapi"
                 ? "Nenhuma conexão por QR Code ativa"
                 : q.data?.whatsapp
                   ? "Aguardando conexão do número"
@@ -259,7 +342,7 @@ export default function WorkspaceIntegrations({
             </p>
           )}
           <p className="text-sm">
-            {q.data?.whatsapp && q.data.whatsapp.transport !== "cloud"
+            {q.data?.whatsapp && (q.data.whatsapp.transport ?? "wapi") === "wapi"
               ? `Instância: ${q.data.whatsapp.instance_id} · ${q.data.whatsapp.enabled ? "Recebimento ativado" : "Não conectada"}`
               : "Nenhuma instância configurada."}
           </p>
@@ -299,14 +382,14 @@ export default function WorkspaceIntegrations({
                   busy ||
                   !stage ||
                   (!!q.data?.whatsapp?.enabled &&
-                    q.data.whatsapp.transport === "cloud")
+                    (q.data.whatsapp.transport ?? "wapi") !== "wapi")
                 }
               >
                 Salvar instância
               </Button>
             </form>
           </details>
-          {q.data?.whatsapp && q.data.whatsapp.transport !== "cloud" && (
+          {q.data?.whatsapp && (q.data.whatsapp.transport ?? "wapi") === "wapi" && (
             <div className="flex gap-2 flex-wrap">
               <Button
                 disabled={busy}

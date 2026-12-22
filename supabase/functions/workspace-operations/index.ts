@@ -54,6 +54,7 @@ import {
   syncGoogle,
 } from "../_shared/workspace-google.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.103.2";
+import { ycloudProvider, ycloudEvents, ycloudSignatureOk, ycloudConnect } from "../_shared/workspace-ycloud.ts";
 import {
   formAnswers,
   publicContact,
@@ -85,6 +86,7 @@ const checked = async (p: PromiseLike<{ data: unknown; error: unknown }>) => {
   return data as any;
 };
 async function provider(c: any, path: string, method = "GET", body?: unknown) {
+  if (c.transport === "ycloud") return await ycloudProvider(db, c, path, body);
   if (c.transport === "cloud") {
     if (path === "instance/fetch-instance") {
       const info = await cloudGraph(
@@ -513,6 +515,39 @@ export async function handle(req: Request) {
       await syncGoogle(db, c.workspace_id);
       return reply({ ok: true });
     }
+    const ycloudHook = url.searchParams.get("ycloud");
+    if (ycloudHook) {
+      const c = await checked(
+        db.rpc("agency_workspace_find_connection", { p_secret: ycloudHook, p_worker: false }),
+      );
+      if (!c || c.transport !== "ycloud") return reply({ error: "Conexão inválida." }, 403);
+      if (!(await ycloudSignatureOk(raw, req.headers.get("ycloud-signature") || "", c.ycloud_secret || "")))
+        return reply({ error: "Assinatura inválida." }, 403);
+      await active(c.workspace_id);
+      const events = ycloudEvents(body, c);
+      if (events.length) {
+        const state = await account(c);
+        if (state.connected)
+          for (const event of events) {
+            await receiveOptOut(db, c.workspace_id, event);
+            await checked(
+              db.rpc("agency_workspace_ingest_message", {
+                p_workspace: c.workspace_id,
+                p_account: state.account_id,
+                p_event: {
+                  ...event,
+                  attribution: {
+                    ...event.attribution,
+                    ...(decodeClickRef(event.body) ? { cg_ref: decodeClickRef(event.body) } : {}),
+                  },
+                },
+              }),
+            );
+          }
+      }
+      await work(c.workspace_id);
+      return reply({ ok: true });
+    }
     const hook = url.searchParams.get("whatsapp"),
       worker = url.searchParams.get("worker");
     if (hook || worker) {
@@ -825,6 +860,7 @@ export async function handle(req: Request) {
       "google_connect",
       "google_disconnect",
       "save_whatsapp",
+      "save_ycloud",
       "generate_whatsapp_pair_link",
       "cloud_settings",
       "cloud_begin",
@@ -1268,6 +1304,43 @@ export async function handle(req: Request) {
         expires_at: link.expires_at,
       });
     }
+    if (body.action === "save_ycloud") {
+      await active(workspace);
+      const current = await connection(workspace);
+      if (current?.enabled && current.transport !== "ycloud")
+        throw Error("Desconecte a conexão atual antes de trocar para a YCloud.");
+      const phone = String(body.phone || "").replace(/\D/g, "");
+      const key = typeof body.api_key === "string" ? body.api_key.trim() : "";
+      if (!/^[0-9]{10,15}$/.test(phone) || !key || key.length > 500)
+        throw Error("Informe o número com DDI e DDD e a chave da API da YCloud.");
+      const saved = await checked(
+        db.rpc("agency_workspace_ycloud_save", {
+          p_workspace: workspace,
+          p_phone: phone,
+          p_key: key,
+          p_waba: null,
+          p_pipeline: body.pipeline_id || null,
+          p_stage: body.stage_id || null,
+        }),
+      );
+      const setup = await ycloudConnect(
+        key,
+        phone,
+        `${base}/functions/v1/workspace-operations?ycloud=${saved.webhook_secret}`,
+      );
+      await checked(db.rpc("agency_workspace_ycloud_secret", { p_workspace: workspace, p_secret: setup.secret }));
+      await checked(
+        db.rpc("agency_workspace_ycloud_save", {
+          p_workspace: workspace,
+          p_phone: phone,
+          p_key: key,
+          p_waba: setup.wabaId,
+          p_pipeline: body.pipeline_id || null,
+          p_stage: body.stage_id || null,
+        }),
+      );
+      return reply({ ...(await account({ ...saved, waba_id: setup.wabaId, enabled: true })), status: setup.status });
+    }
     if (body.action === "save_whatsapp") {
       await active(workspace);
       const current = await connection(workspace);
@@ -1323,6 +1396,11 @@ export async function handle(req: Request) {
       if (!c) throw Error("Salve a instância primeiro.");
       if (c.transport === "cloud")
         throw Error("Use a aba API Oficial para conectar este número.");
+      if (c.transport === "ycloud") {
+        await active(workspace);
+        await connection(workspace, "whatsapp", { enabled: true });
+        return reply({ ...(await account({ ...c, enabled: true })), qrcode: null });
+      }
       await active(workspace);
       await prepareWapi(c);
       const state = await account({ ...c, enabled: true });
