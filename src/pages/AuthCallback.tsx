@@ -36,7 +36,7 @@ export default function AuthCallback() {
       }
 
       const next = new URL(window.location.href).searchParams.get('next') || '';
-      window.location.replace(/^\/convite-equipe\/[a-f0-9]{64}$/.test(next) ? next : '/');
+      window.location.replace(/^\/convite-equipe\/[a-f0-9]{64}$/.test(next) || next === '/redefinir-senha' ? next : '/');
     };
 
     finish().catch(() => {

@@ -20,7 +20,6 @@ export default defineConfig(({ mode }) => ({
           "react-vendor": ["react", "react-dom", "react-router-dom"],
           "data-vendor": ["@supabase/supabase-js", "@tanstack/react-query", "@tanstack/query-core"],
           "charts-vendor": ["recharts"],
-          "pdf-vendor": ["jspdf", "jspdf-autotable", "html2canvas"],
           "date-vendor": ["date-fns"],
         },
       },

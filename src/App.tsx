@@ -12,6 +12,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import AuthPage from "./pages/AuthPage";
 import AuthCallback from "./pages/AuthCallback";
+import RedefinirSenha from "./pages/RedefinirSenha";
 import AppLayout from "./components/AppLayout";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ScrollToTop from "./components/ScrollToTop";
@@ -218,6 +219,7 @@ const App = () => (
             <Route path="/mcp/authorize" element={<McpAuthorize />} />
             <Route path="/convite-equipe/:token" element={<WorkspaceInvitation />} />
             <Route path="/auth/callback" element={<AuthCallback />} />
+            <Route path="/redefinir-senha" element={<RedefinirSenha />} />
             <Route path="/*" element={<ProtectedRoutes />} />
           </Routes></MfaGate></AuthProvider>} />
         </Routes>
