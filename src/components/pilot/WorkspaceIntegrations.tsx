@@ -29,7 +29,8 @@ export default function WorkspaceIntegrations({
 }) {
   const { user } = useAuth();
   const [pairLink, setPairLink] = useState("");
-  const [waTab, setWaTab] = useState<"qr" | "official" | "ycloud">("qr");
+  // QR Code (W-API) saiu das subcontas em 22/12/2026: a conexão padrão é a oficial via YCloud.
+  const [waTab, setWaTab] = useState<"qr" | "official" | "ycloud">("ycloud");
   const [ycPhone, setYcPhone] = useState(""), [ycKey, setYcKey] = useState("");
   const [instance, setInstance] = useState(""),
     [token, setToken] = useState(""),
@@ -64,6 +65,7 @@ export default function WorkspaceIntegrations({
   useEffect(() => {
     if (q.data?.whatsapp?.transport === "cloud") setWaTab("official");
     if (q.data?.whatsapp?.transport === "ycloud") setWaTab("ycloud");
+    if (q.data?.whatsapp?.transport === "wapi" && q.data.whatsapp.enabled) setWaTab("qr");
   }, [q.data?.whatsapp?.transport]);
   const status = useQuery({
     queryKey: ["workspace-whatsapp-status", user?.id, workspace],
@@ -161,12 +163,12 @@ export default function WorkspaceIntegrations({
           >
             <Button
               role="tab"
-              aria-selected={waTab === "qr"}
-              variant={waTab === "qr" ? "secondary" : "ghost"}
+              aria-selected={waTab === "ycloud"}
+              variant={waTab === "ycloud" ? "secondary" : "ghost"}
               size="sm"
-              onClick={() => setWaTab("qr")}
+              onClick={() => setWaTab("ycloud")}
             >
-              WhatsApp por QR Code
+              WhatsApp oficial (YCloud)
             </Button>
             <Button
               role="tab"
@@ -175,16 +177,7 @@ export default function WorkspaceIntegrations({
               size="sm"
               onClick={() => setWaTab("official")}
             >
-              API Oficial (Meta)
-            </Button>
-            <Button
-              role="tab"
-              aria-selected={waTab === "ycloud"}
-              variant={waTab === "ycloud" ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setWaTab("ycloud")}
-            >
-              Oficial via YCloud
+              API direta da Meta
             </Button>
           </div>
         </>
