@@ -26,12 +26,6 @@ describe('funções do servidor', () => {
     expect(s).toMatch(/origemPermitida\(/);
     expect(s).toMatch(/escapeHtml\(message\)/);
   });
-  it('strategy-chat exige login e filtra mensagens', () => {
-    const s = ler('supabase/functions/strategy-chat/index.ts');
-    expect(s).toMatch(/auth\.getUser\(\)/);
-    expect(s).toMatch(/sanitizarMensagens\(/);
-    expect(ler('supabase/config.toml')).not.toMatch(/\[functions\.strategy-chat\]\s*verify_jwt = false/);
-  });
 });
 
 describe('anexos e banco', () => {

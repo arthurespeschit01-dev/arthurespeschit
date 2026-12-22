@@ -1,7 +1,4 @@
-project_id = "ffvmmnzvmjiddqtywkko"
-
-[functions.strategy-chat]
-verify_jwt = true
+project_id = "dycyskikaljvokaxsxnh"
 
 [functions.meta-auth-callback]
 verify_jwt = false
@@ -22,4 +19,17 @@ verify_jwt = false
 verify_jwt = true
 
 [functions.asaas-webhook]
+verify_jwt = false
+
+# autenticam por conta própria (segredo na URL, assinatura ou token MCP) — igual à produção
+[functions.central-mcp]
+verify_jwt = false
+
+[functions.workspace-operations]
+verify_jwt = false
+
+[functions.verificar-notificacoes]
+verify_jwt = false
+
+[functions.workspace-invite-signup]
 verify_jwt = false

@@ -4,8 +4,10 @@ import { motion, useMotionValue, useTransform } from 'framer-motion';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import logoCentralGestor from '@/assets/logo-central-gestor.png';
+import { supabase } from '@/lib/supabase';
 
-export default function AuthPage({initialEmail = "", workspaceName, allowSignUp = false}: {initialEmail?: string; workspaceName?:string;allowSignUp?:boolean} = {}) {
+export default function AuthPage({initialEmail = "", workspaceName, allowSignUp = false, inviteToken}: {initialEmail?: string; workspaceName?:string;allowSignUp?:boolean;inviteToken?:string} = {}) {
+  allowSignUp = allowSignUp || !!inviteToken;
   // Cadastro público desligado: contas novas só são criadas pelo administrador no Supabase
   const { signIn,signUp } = useAuth();
   const [mode,setMode]=useState<'login'|'signup'>('login');
@@ -36,7 +38,11 @@ export default function AuthPage({initialEmail = "", workspaceName, allowSignUp 
     if(mode==='signup'&&password!==confirmPassword){setError('As senhas precisam ser iguais.');return;}
     setLoading(true);
     try {
-      if(mode==='signup'){
+      if(mode==='signup'&&inviteToken){
+        // cadastro público está desligado: a conta de convidado é criada pelo servidor a partir do convite válido
+        const {data:r,error:e}=await supabase.functions.invoke('workspace-invite-signup',{body:{token:inviteToken,password}});if(e){let m='Não foi possível criar a conta.';try{m=(await e.context.json()).error||m}catch{/* rede */}throw new Error(m)}if(!r?.ok)throw new Error('Não foi possível criar a conta.');
+        await signIn(email,password);toast.success('Conta criada. Agora aceite o convite.');
+      }else if(mode==='signup'){
         const result=await signUp(email,password);
         if(result.requiresConfirmation){setConfirmationSent(true);setPassword('');setConfirmPassword('')}
         else toast.success(workspaceName?'Conta criada. Aceite o convite para acessar a subconta.':'Conta criada. Sua Central está pronta para começar!');
@@ -175,6 +181,7 @@ export default function AuthPage({initialEmail = "", workspaceName, allowSignUp 
               </motion.button>
             </form>}
 
+            {mode==='login'&&!confirmationSent&&<div className="mt-4 text-center text-sm"><button type="button" disabled={loading} className="min-h-11 text-muted-foreground hover:text-primary hover:underline" onClick={async()=>{if(!email.trim()){setError('Digite seu e-mail para receber o link de nova senha.');return;}setLoading(true);setError('');const {error:e}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:`${window.location.origin}/auth/callback?next=/redefinir-senha`});setLoading(false);if(e&&!/rate limit/i.test(e.message))setError(e.message);else toast.success('Se o e-mail tiver conta, enviamos um link para criar uma nova senha.');}}>Esqueci minha senha</button></div>}
             {allowSignUp&&!confirmationSent&&<div className="mt-5 text-center text-sm text-muted-foreground"><span>{mode==='login'?'Ainda não tem uma conta?':'Já tem uma conta?'}</span><button type="button" disabled={loading} onClick={changeMode} className="ml-1 min-h-11 text-primary font-medium hover:underline">{mode==='login'?'Criar conta':'Entrar'}</button></div>}
 
           </div>
