@@ -1,6 +1,7 @@
 // Importa criativos (ads) reais da Meta vinculando às campanhas internas via meta_campaign_id
 // + insights ricos por ad (gasto, leads, compras, mensagens, ROAS, CPA por objetivo, alcance, etc.)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { sem2fa } from "../_shared/aal.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -107,6 +108,7 @@ Deno.serve(async (req) => {
     const supabase = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_ANON_KEY')!, {
       global: { headers: { Authorization: authHeader } },
     });
+    if (sem2fa(req)) return new Response(JSON.stringify({ error: 'Confirme o login com o código de 2 fatores.' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     const { data: userData } = await supabase.auth.getUser();
     const userId = userData?.user?.id;
     if (!userId) return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: corsHeaders });
