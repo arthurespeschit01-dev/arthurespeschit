@@ -1,0 +1,108 @@
+// WhatsApp oficial via YCloud (parceiro oficial da Meta). O número é conectado no painel da YCloud
+// (cadastro incorporado deles); a Central só guarda a chave da API e o número.
+// Conexão: instance_id = número só com dígitos, token = chave da API, waba_id, ycloud_secret = segredo do webhook.
+import { cloudMessage, cloudWithinWindow } from "./workspace-cloud.ts";
+
+const API = "https://api.ycloud.com/v2/";
+const ONLINE = ["CONNECTED", "FLAGGED", "WARNED", "RATE_LIMITED"];
+
+async function ycloud(key: string, path: string, method = "GET", body?: unknown, request: typeof fetch = fetch) {
+  const r = await request(API + path, {
+    method,
+    headers: { "X-API-Key": key, "Content-Type": "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(15000),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 403) throw Object.assign(Error("A YCloud recusou a chave da API."), { explicit: true });
+  if (!r.ok) throw Object.assign(Error(data?.error?.message ? `YCloud: ${String(data.error.message).slice(0, 200)}` : "A YCloud não confirmou a operação."), { explicit: r.status < 500 });
+  return data;
+}
+
+export async function ycloudNumber(key: string, phone: string, request: typeof fetch = fetch) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  for (let page = 1; page <= 5; page++) {
+    const data = await ycloud(key, `whatsapp/phoneNumbers?limit=100&page=${page}`, "GET", undefined, request);
+    const items: any[] = data.items || [];
+    const found = items.find((n) => String(n.phoneNumber || "").replace(/\D/g, "") === digits);
+    if (found) return found;
+    if (items.length < 100) break;
+  }
+  return null;
+}
+
+// Mesmo contrato do provider() da W-API: "instance/fetch-instance" e os envios "message/send-*".
+export async function ycloudProvider(db: any, c: any, path: string, body?: any, request: typeof fetch = fetch) {
+  if (path === "instance/fetch-instance") {
+    const n = await ycloudNumber(c.token, c.instance_id, request);
+    return { connected: !!c.enabled && !!n && ONLINE.includes(n.status), connectedPhone: n?.phoneNumber, status: n?.status };
+  }
+  let payload: any;
+  try {
+    payload = cloudMessage(path, body);
+  } catch (e) {
+    (e as any).explicit = true;
+    throw e;
+  }
+  await cloudWithinWindow(db, c, payload.to);
+  const { messaging_product: _, to, ...rest } = payload;
+  const data = await ycloud(c.token, "whatsapp/messages/sendDirectly", "POST", { ...rest, from: "+" + c.instance_id, to: "+" + to }, request);
+  return { messageId: data.wamid || data.id };
+}
+
+export async function ycloudSignatureOk(raw: string, header: string, secret: string) {
+  const t = /(?:^|,)\s*t=(\d+)/.exec(header)?.[1], s = /(?:^|,)\s*s=([a-f0-9]{64})/.exec(header)?.[1];
+  if (!t || !s || !secret || Math.abs(Date.now() / 1000 - Number(t)) > 600) return false;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${t}.${raw}`)));
+  const hex = [...mac].map((b) => b.toString(16).padStart(2, "0")).join("");
+  let diff = 0;
+  for (let i = 0; i < 64; i++) diff |= hex.charCodeAt(i) ^ s.charCodeAt(i);
+  return diff === 0;
+}
+
+// Converte o evento da YCloud no mesmo formato que a W-API e a API oficial entregam ao ingest.
+export function ycloudEvents(payload: any, c: any) {
+  const inbound = payload?.type === "whatsapp.inbound_message.received";
+  const echo = payload?.type === "whatsapp.echo_message.created";
+  const m = inbound ? payload.whatsappInboundMessage : echo ? payload.whatsappMessage || payload.whatsappEchoMessage : null;
+  if (!m) return [];
+  const business = String(inbound ? m.to : m.from).replace(/\D/g, "");
+  const phone = String(inbound ? m.from : m.to).replace(/\D/g, "");
+  const id = String(m.wamid || m.id || "");
+  if (business !== c.instance_id || !/^[0-9]{10,15}$/.test(phone) || !id || id.length > 500) return [];
+  const stamp = Date.parse(m.sendTime || m.createTime || payload.createTime || "");
+  const type = String(m.type || ""), content = m[type] || {};
+  const ref = m.referral;
+  return [{
+    providerId: id,
+    phone,
+    body: String(m.text?.body || content.caption || m.button?.text || m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || `[${type || "mensagem"}]`).slice(0, 10000),
+    direction: inbound ? "entrada" : "saida",
+    isGroup: false,
+    kind: ({ image: "imagem", audio: "audio", video: "video", document: "documento" } as Record<string, string>)[type] || "texto",
+    contactName: (inbound && m.customerProfile?.name) || phone,
+    createdAt: new Date(Number.isFinite(stamp) && stamp <= Date.now() + 300000 ? stamp : Date.now()).toISOString(),
+    attribution: ref
+      ? {
+          utm_source: "meta",
+          ...(ref.ctwa_clid ? { ctwa_clid: String(ref.ctwa_clid).slice(0, 500) } : {}),
+          ...(ref.source_id ? { meta_ad_id: String(ref.source_id).slice(0, 160) } : {}),
+          ...(String(ref.source_url || "").startsWith("https://") ? { source_url: String(ref.source_url).slice(0, 2000) } : {}),
+        }
+      : {},
+  }];
+}
+
+// Confere chave e número na YCloud e registra o webhook desta subconta. Devolve o segredo de assinatura.
+export async function ycloudConnect(key: string, phone: string, webhookUrl: string, request: typeof fetch = fetch) {
+  const n = await ycloudNumber(key, phone, request);
+  if (!n) throw Object.assign(Error("Esse número não está na sua conta YCloud. Conecte o número no painel da YCloud primeiro."), { explicit: true });
+  const hook = await ycloud(key, "webhookEndpoints", "POST", {
+    url: webhookUrl,
+    enabledEvents: ["whatsapp.inbound_message.received", "whatsapp.echo_message.created"],
+    description: "Central do Gestor",
+  }, request);
+  if (!hook?.secret) throw Error("A YCloud não devolveu o segredo do webhook.");
+  return { wabaId: String(n.wabaId || ""), status: String(n.status || ""), secret: String(hook.secret) };
+}
