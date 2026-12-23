@@ -43,5 +43,5 @@ jobs:
         if: steps.f.outputs.list != ''
         run: |
           for f in ${{ steps.f.outputs.list }}; do
-            supabase functions deploy "$f" --project-ref dycyskikaljvokaxsxnh
+            supabase functions deploy "$f" --project-ref dycyskikaljvokaxsxnh --yes
           done
