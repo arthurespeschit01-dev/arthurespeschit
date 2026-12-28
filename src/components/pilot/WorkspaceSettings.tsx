@@ -9,6 +9,7 @@ import {
   Wallet,
   Calendar,
   Webhook,
+  Bot,
 } from "lucide-react";
 export default function WorkspaceSettings({
   workspace,
@@ -43,6 +44,12 @@ export default function WorkspaceSettings({
           "Conexão exclusiva desta empresa e recebimento de mensagens",
           "whatsapp",
           MessageSquare,
+        ],
+        [
+          "Agentes de IA",
+          "Atendente que vende no WhatsApp, treinada com a base desta empresa",
+          "agentes-ia",
+          Bot,
         ],
         [
           "Google Agenda",

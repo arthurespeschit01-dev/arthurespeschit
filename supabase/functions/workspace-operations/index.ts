@@ -1134,6 +1134,8 @@ export async function handle(req: Request) {
             handoff_when: String(v.handoff_when || "").slice(0, 2000),
             instructions: String(v.instructions || "").slice(0, 20000),
             goal: String(v.goal || "").slice(0, 2000),
+            role: String(v.role || "vender"),
+            disclose_ai: v.disclose_ai !== false,
             knowledge: String(
               (await checked(
                 db.rpc("agency_workspace_ai_knowledge", { p_workspace: workspace, p_action: "text", p_values: {} }),

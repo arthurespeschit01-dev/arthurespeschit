@@ -34,6 +34,7 @@ export default function WorkspaceNavigation({
       "rastreamento",
       "creditos",
       "canais",
+      "agentes-ia",
     ].includes(section);
   const [mobileOpen, setMobile] = useState(false);
   const [openCommercial, setCommercial] = useState(commercial),

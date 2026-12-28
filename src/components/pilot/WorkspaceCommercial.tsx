@@ -5,6 +5,7 @@ import WorkspaceSalesDashboard from "./WorkspaceSalesDashboard";
 import WorkspaceNotificationInbox from "./WorkspaceNotificationInbox";
 import { Link } from "react-router-dom";
 import WorkspaceProviders from "./WorkspaceProviders";
+import WorkspaceAiAgent from "./WorkspaceAiAgent";
 import WorkspaceSettings from "./WorkspaceSettings";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -79,6 +80,7 @@ export default function WorkspaceCommercial({
       "rastreamento",
       "canais",
       "creditos",
+      "agentes-ia",
     ].includes(section),
   });
   const refresh = () => {
@@ -122,6 +124,7 @@ export default function WorkspaceCommercial({
       />
     );
   if (section === "geral") return <WorkspaceSettings workspace={workspace} />;
+  if (section === "agentes-ia") return <WorkspaceAiAgent workspace={workspace} />;
   if (section === "conversas")
     return (
       <WorkspaceConversations

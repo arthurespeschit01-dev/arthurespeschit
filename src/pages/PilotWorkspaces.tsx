@@ -399,6 +399,7 @@ function WorkspaceView() {
         rastreamento: "settings",
         canais: "settings",
         creditos: "settings",
+        "agentes-ia": "settings",
       } as Record<string, string>
     )[section] || "tasks";
   const scoped =
@@ -532,6 +533,7 @@ function WorkspaceView() {
                       rastreamento: "Atribuição e conversões de anúncios",
                       canais: "Contas de envio da empresa",
                       creditos: "Consumo e limites de envio",
+                      "agentes-ia": "Agentes de IA",
                       formularios: "Formulários e respostas",
                       agendamentos: "Agenda da empresa",
                       funis: "Funis e automações",
