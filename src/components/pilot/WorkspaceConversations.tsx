@@ -63,6 +63,44 @@ export default function WorkspaceConversations({
     refetchInterval: 5000,
     refetchOnWindowFocus: true,
   });
+  const ai = useQuery({
+    queryKey: ["workspace-ai-thread", user?.id, workspace, phone],
+    queryFn: async () => {
+      const r = await workspaceDb
+        .from("agency_workspace_ai_threads")
+        .select("lead_id,status,summary,error")
+        .eq("workspace_id", workspace)
+        .eq("phone", phone)
+        .maybeSingle();
+      if (r.error) throw r.error;
+      return r.data as {
+        lead_id: string;
+        status: string;
+        summary: string | null;
+        error: string | null;
+      } | null;
+    },
+    enabled: !!phone,
+    refetchInterval: 5000,
+  });
+  const aiLabel: Record<string, string> = {
+    active: "IA atendendo",
+    human: "Equipe atendendo",
+    qualified: "IA: qualificado",
+    disqualified: "IA: desqualificado",
+    handoff: "IA passou para a equipe",
+    limit: "IA passou para a equipe",
+    error: "IA com erro",
+  };
+  const aiAct = async (fn: "agency_workspace_ai_resume" | "agency_workspace_ai_pause") => {
+    if (!ai.data) return;
+    const r = await workspaceDb.rpc(fn, {
+      p_workspace: workspace,
+      p_lead: ai.data.lead_id,
+    });
+    if (r.error) setError(r.error.message);
+    await ai.refetch();
+  };
   const all = q.data || [],
     groups = new Map<string, Message>();
   all.forEach((m) => {
@@ -172,6 +210,26 @@ export default function WorkspaceConversations({
               <h3 className="text-sm font-semibold break-all">
                 {title || "Selecione uma conversa"}
               </h3>
+              {ai.data && (
+                <div className="ml-auto flex items-center gap-2">
+                  <span
+                    className="text-xs rounded-full border px-2 py-0.5"
+                    title={ai.data.error || ai.data.summary || ""}
+                  >
+                    {aiLabel[ai.data.status] || ai.data.status}
+                  </span>
+                  {write &&
+                    (ai.data.status === "active" ? (
+                      <Button size="sm" variant="outline" onClick={() => void aiAct("agency_workspace_ai_pause")}>
+                        Pausar IA
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="outline" onClick={() => void aiAct("agency_workspace_ai_resume")}>
+                        Devolver para IA
+                      </Button>
+                    ))}
+                </div>
+              )}
             </header>
             <div className="flex-1 max-h-[490px] min-h-80 overflow-y-auto bg-muted/20 p-4 space-y-3">
               {messages.map((m) => (

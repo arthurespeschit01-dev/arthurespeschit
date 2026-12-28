@@ -31,6 +31,7 @@ import {
   trackingRedirect,
 } from "../_shared/workspace-triggers.ts";
 import { receiveMetaLead } from "../_shared/workspace-meta.ts";
+import { agentReply, processWorkspaceAgent } from "../_shared/workspace-agent.ts";
 import { providerMedia } from "../_shared/agency-whatsapp-upload.ts";
 import {
   processWorkspaceActions,
@@ -170,6 +171,7 @@ async function account(c: any) {
 async function work(workspace: string) {
   await syncGoogle(db, workspace).catch(() => {});
   await processWorkspaceAi(db, workspace);
+  await processWorkspaceAgent(db, workspace);
   await processWorkspaceActions(
     db,
     workspace,
@@ -545,7 +547,10 @@ export async function handle(req: Request) {
             );
           }
       }
-      await work(c.workspace_id);
+      const job = work(c.workspace_id).catch(() => {});
+      const runtime = (globalThis as any).EdgeRuntime;
+      if (runtime?.waitUntil) runtime.waitUntil(job);
+      else await job;
       return reply({ ok: true });
     }
     const hook = url.searchParams.get("whatsapp"),
@@ -869,6 +874,9 @@ export async function handle(req: Request) {
       "save_whatsapp_preferences",
       "ai_settings",
       "save_ai_settings",
+      "ai_agent",
+      "save_ai_agent",
+      "test_ai_agent",
       "provider_settings",
       "google_feed_settings",
       "save_google_feed",
@@ -1052,6 +1060,47 @@ export async function handle(req: Request) {
         model: c?.model || "openai/gpt-5.4-nano",
         daily_limit: c?.daily_limit || 100,
       });
+    }
+    if (body.action === "ai_agent" || body.action === "save_ai_agent") {
+      if (body.action === "save_ai_agent") await active(workspace);
+      return reply(
+        await checked(
+          db.rpc("agency_workspace_ai_agent", {
+            p_workspace: workspace,
+            p_values: body.action === "save_ai_agent" ? body.values : null,
+          }),
+        ),
+      );
+    }
+    if (body.action === "test_ai_agent") {
+      const v = body.values || {},
+        conversation = Array.isArray(body.conversation)
+          ? body.conversation.slice(-30).map((m: any) => ({
+              de: m?.de === "empresa" ? "empresa" : "cliente",
+              texto: String(m?.texto || "").slice(0, 1500),
+            }))
+          : [];
+      const key = await checked(
+        db.rpc("agency_workspace_ai_settings", { p_workspace: workspace, p_values: null }),
+      );
+      if (!key?.api_key) throw Error("Salve a chave do AI Gateway antes de testar.");
+      return reply(
+        await agentReply({
+          api_key: key.api_key,
+          model: key.model || "openai/gpt-5.4-nano",
+          agent: {
+            name: String(v.name || "Assistente").slice(0, 60),
+            company: String(v.company || "").slice(0, 8000),
+            tone: String(v.tone || "").slice(0, 2000),
+            questions: (Array.isArray(v.questions) ? v.questions : []).slice(0, 15).map((q: unknown) => String(q).slice(0, 300)),
+            never_do: String(v.never_do || "").slice(0, 2000),
+            qualify_rule: String(v.qualify_rule || "").slice(0, 2000),
+            handoff_when: String(v.handoff_when || "").slice(0, 2000),
+          },
+          lead: { name: "Teste", answers: [] },
+          conversation,
+        }),
+      );
     }
     if (body.action === "provider_settings") {
       const providers = await Promise.all(

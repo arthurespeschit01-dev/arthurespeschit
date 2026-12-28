@@ -567,6 +567,7 @@ export default function ClientDetail() {
             {client.niche && <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-primary/10 text-primary">{client.niche}</span>}
           </div>
         </div>
+        <ClientWorkspaceLink clientId={client.id} />
       </div>
 
       {client.auto_billing && client.asaas_sync_status === 'erro' && asaas.habilitado && (
@@ -1214,5 +1215,28 @@ export default function ClientDetail() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// Subconta (CRM do cliente) vinculada a este cliente da agência.
+function ClientWorkspaceLink({ clientId }: { clientId: string }) {
+  const navigate = useNavigate();
+  const [ws, setWs] = useState<{ id: string; leads: number } | null>(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const db = supabase as any;
+      const w = await db.from('agency_client_workspaces').select('id').eq('client_id', clientId).maybeSingle();
+      if (!live || !w.data) return setWs(null);
+      const l = await db.from('agency_workspace_leads').select('id', { count: 'exact', head: true }).eq('workspace_id', w.data.id);
+      if (live) setWs({ id: w.data.id, leads: l.count ?? 0 });
+    })();
+    return () => { live = false; };
+  }, [clientId]);
+  if (!ws) return null;
+  return (
+    <Button size="sm" variant="outline" className="ml-auto" onClick={() => navigate(`/subcontas/${ws.id}`)}>
+      CRM do cliente · {ws.leads} leads
+    </Button>
   );
 }

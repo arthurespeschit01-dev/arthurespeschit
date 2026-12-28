@@ -147,7 +147,7 @@ export default function WorkspaceIntegrations({
       </h2>
       <p className="text-sm text-muted-foreground">
         {primary
-          ? "Conecte o WhatsApp da Central por QR Code ou pela API oficial da Meta. As conexões das subcontas permanecem separadas."
+          ? "Conecte o WhatsApp da Central pela YCloud (API oficial). Os leads deste número entram no comercial da agência. As conexões das subcontas permanecem separadas."
           : "As credenciais desta subconta ficam separadas das conexões da sua agência. Uma instância já usada em outra integração não será reconfigurada."}
       </p>
       {q.error && <p role="alert">{q.error.message}</p>}

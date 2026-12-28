@@ -322,7 +322,17 @@ export async function executeWorkspaceAction(
     const user: any = { external_id: [await hash(p.lead_id)] };
     if (p.email) user.em = [await hash(p.email.trim().toLowerCase())];
     if (p.phone) user.ph = [await hash(whatsappPhone(p.phone))];
-    if (attrs.ctwa_clid) user.ctwa_clid = attrs.ctwa_clid;
+    if (attrs.ctwa_clid) {
+      user.ctwa_clid = attrs.ctwa_clid;
+      // Meta exige a conta do WhatsApp Business para eventos de anúncio de WhatsApp.
+      const wa = await rpc(db, "agency_workspace_connection", {
+        p_workspace: a.workspace_id,
+        p_kind: "whatsapp",
+        p_values: null,
+      }).catch(() => null);
+      if (wa?.waba_id) user.whatsapp_business_account_id = String(wa.waba_id);
+      else if (c.page_id) user.page_id = c.page_id;
+    }
     if (attrs.fbc) user.fbc = attrs.fbc;
     if (attrs.fbp) user.fbp = attrs.fbp;
     if (attrs.client_ip_address)
