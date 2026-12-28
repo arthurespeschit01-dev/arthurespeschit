@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -30,8 +31,18 @@ export function WorkspaceDialog({
 }: { workspace?: ClientWorkspace; onCreated?: (id: string) => void } & Base) {
   const [name, setName] = useState(workspace?.name || ""),
     [description, setDescription] = useState(workspace?.description || ""),
+    [clientId, setClientId] = useState(workspace?.client_id || ""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  // Clientes da agência (só o dono enxerga; para convidados a lista vem vazia)
+  const clients = useQuery({
+    queryKey: ["workspace-dialog-clients"],
+    queryFn: async () => {
+      const r = await workspaceDb.from("clients").select("id,name").order("name");
+      return r.error ? [] : ((r.data || []) as { id: string; name: string }[]);
+    },
+    enabled: workspace?.account_kind !== "agency",
+  });
   return (
     <Dialog open onOpenChange={(v) => !v && !busy && onClose()}>
       <DialogContent>
@@ -53,6 +64,7 @@ export function WorkspaceDialog({
                   .update({
                     name: name.trim(),
                     description: description.trim(),
+                    ...(clients.data?.length ? { client_id: clientId || null } : {}),
                   })
                   .eq("id", workspace.id);
                 if (error) throw error;
@@ -62,6 +74,13 @@ export function WorkspaceDialog({
                   { p_name: name.trim(), p_description: description.trim() },
                 );
                 if (error) throw error;
+                if (clientId) {
+                  const link = await workspaceDb
+                    .from("agency_client_workspaces")
+                    .update({ client_id: clientId })
+                    .eq("id", data);
+                  if (link.error) throw link.error;
+                }
                 onCreated?.(data);
               }
               onSaved();
@@ -92,6 +111,24 @@ export function WorkspaceDialog({
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
+          {!!clients.data?.length && (
+            <div>
+              <Label htmlFor="workspace-client">Cliente da agência</Label>
+              <select
+                id="workspace-client"
+                className="w-full h-10 rounded-md border bg-background px-3 text-sm"
+                value={clientId}
+                onChange={(e) => setClientId(e.target.value)}
+              >
+                <option value="">Sem vínculo</option>
+                {clients.data.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <p className="text-xs text-muted-foreground">
             A subconta começa com CRM vazio e uma pipeline configurável. Os
             dados da agência não são copiados.

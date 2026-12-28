@@ -9,6 +9,7 @@ export interface ClientWorkspace {
   status: "active" | "archived";
   created_at: string;
   owner_user_id: string;
+  client_id?: string | null;
 }
 export interface WorkspacePipeline {
   is_default?: boolean;

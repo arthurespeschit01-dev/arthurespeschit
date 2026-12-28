@@ -14,13 +14,20 @@ export default function WorkspaceWhatsAppOptOut({
   const { user } = useAuth(),
     [enabled, setEnabled] = useState(true),
     [phrases, setPhrases] = useState(defaultOptOutPhrases.join("\n")),
+    [leadFilter, setLeadFilter] = useState(true),
+    [leadPhrases, setLeadPhrases] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
   const q = useQuery({
     queryKey: ["workspace-whatsapp-preferences", user?.id, workspace],
     queryFn: () =>
-      workspaceOperation<{ optout_enabled: boolean; phrases: string[] }>(
+      workspaceOperation<{
+        optout_enabled: boolean;
+        phrases: string[];
+        lead_filter: boolean;
+        lead_phrases: string[];
+      }>(
         "whatsapp_preferences",
         { workspace_id: workspace },
       ),
@@ -30,6 +37,8 @@ export default function WorkspaceWhatsAppOptOut({
     if (q.data) {
       setEnabled(q.data.optout_enabled ?? true);
       setPhrases((q.data.phrases || defaultOptOutPhrases).join("\n"));
+      setLeadFilter(q.data.lead_filter ?? true);
+      setLeadPhrases((q.data.lead_phrases || []).join("\n"));
     }
   }, [q.data]);
   const save = async () => {
@@ -45,6 +54,11 @@ export default function WorkspaceWhatsAppOptOut({
             .split("\n")
             .map((s) => s.trim())
             .filter(Boolean),
+          lead_filter: leadFilter,
+          lead_phrases: leadPhrases
+            .split("\n")
+            .map((s) => s.trim())
+            .filter(Boolean),
         },
       });
       await q.refetch();
@@ -56,6 +70,48 @@ export default function WorkspaceWhatsAppOptOut({
     }
   };
   return (
+    <>
+    <section className="rounded-xl border bg-card p-4 space-y-4">
+      <div className="flex justify-between gap-3">
+        <div>
+          <h3 className="font-semibold">Quem vira lead novo</h3>
+          <p className="text-sm text-muted-foreground">
+            Com o filtro ligado, só entra no CRM quem veio de anúncio da Meta,
+            de link rastreado ou mandou uma das frases abaixo. Família, amigos
+            e fornecedores continuam nas conversas, mas não viram lead nem
+            recebem a IA.
+          </p>
+        </div>
+        <Switch
+          aria-label="Filtrar quem vira lead"
+          checked={leadFilter}
+          disabled={busy || q.isPending}
+          onCheckedChange={setLeadFilter}
+        />
+      </div>
+      <label className="block text-sm space-y-2">
+        <span>Frases de entrada (uma por linha)</span>
+        <Textarea
+          aria-label="Frases de entrada"
+          rows={5}
+          value={leadPhrases}
+          disabled={!leadFilter}
+          onChange={(e) => setLeadPhrases(e.target.value)}
+          maxLength={5050}
+          placeholder={"vim pelo site\nvim pelo anúncio"}
+        />
+      </label>
+      <p className="text-xs text-muted-foreground">
+        Basta a mensagem conter a frase. Ignora maiúsculas e acentos. Use a
+        mesma frase no botão de WhatsApp do site e no texto pronto dos
+        anúncios.
+      </p>
+      <div className="flex justify-end">
+        <Button disabled={busy || q.isPending} onClick={() => void save()}>
+          Salvar entrada de leads
+        </Button>
+      </div>
+    </section>
     <section className="rounded-xl border bg-card p-4 space-y-4">
       <div className="flex justify-between gap-3">
         <div>
@@ -118,5 +174,6 @@ export default function WorkspaceWhatsAppOptOut({
         </p>
       )}
     </section>
+    </>
   );
 }
