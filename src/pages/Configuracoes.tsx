@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
-import { Bell, Mail, Loader2 } from 'lucide-react';
+import { Bell, Mail, Loader2, Building2, Shield, Wallet, MessageSquare, Bot, Calendar, ChartNoAxesCombined, Webhook, Send, Plug, BookOpen } from 'lucide-react';
 
 interface NotifConfig {
   saldo_baixo: boolean;
@@ -42,8 +42,50 @@ const defaultConfig: NotifConfig = {
 export default function Configuracoes() {
  const section = useLocation().pathname.split("/")[2];
  if(section === "mcp") return <McpSettings />;
+ if(section === "conta") return <SettingsPage title="Conta"><AccountNameSettings /></SettingsPage>;
+ if(section === "cobranca") return <SettingsPage title="Cobrança (Asaas)"><AsaasConexao /></SettingsPage>;
+ if(section === "notificacoes") return <SettingsPage title="Notificações por e-mail"><AgencyLegacySettings /></SettingsPage>;
  if(section) return <AgencyWorkspaceSettings section={section} />;
- return <AgencyLegacySettings />;
+ return <SettingsHome />;
+}
+function SettingsPage({title,children}:{title:string;children:React.ReactNode}){
+  return <div className="max-w-3xl mx-auto space-y-5"><div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-bold">{title}</h1><Button asChild variant="outline"><Link to="/configuracoes">Todas as configurações</Link></Button></div>{children}</div>;
+}
+// Mesmo formato da página Geral das subcontas: grupos de cartões com busca.
+function SettingsHome(){
+  const [search,setSearch]=useState('');
+  const groups:{name:string;items:[string,string,string,typeof Bell][]}[]=[
+    {name:'Conta e equipe',items:[
+      ['Conta','Nome e dados da sua agência','/configuracoes/conta',Building2],
+      ['Funções e permissões','Membros, convites e papéis de acesso','/configuracoes/equipe',Shield],
+      ['Notificações por e-mail','Resumo diário com o que precisa de ação','/configuracoes/notificacoes',Mail],
+      ['Cobrança (Asaas)','Mensalidades e cobranças dos clientes','/configuracoes/cobranca',Wallet],
+    ]},
+    {name:'Integrações e canais',items:[
+      ['WhatsApp','Número oficial da agência (YCloud)','/configuracoes/whatsapp',MessageSquare],
+      ['Agentes de IA','Atendente que vende no WhatsApp, treinada com a base da agência','/configuracoes/agentes-ia',Bot],
+      ['Google Agenda','Calendário e disponibilidade','/configuracoes/google-agenda',Calendar],
+      ['Rastreamento de anúncios','Meta, Google Ads, atribuição e conversões','/configuracoes/rastreamento',ChartNoAxesCombined],
+      ['Webhooks externos','URLs de entrada e mapeamentos','/configuracoes/webhooks',Webhook],
+      ['E-mail e SMS','Remetentes, provedores e limites','/configuracoes/canais',Send],
+      ['Créditos e consumo','Envios e limites das contas conectadas','/configuracoes/creditos',Wallet],
+      ['Conexões MCP','Claude, ChatGPT e outras ferramentas','/configuracoes/mcp',Plug],
+    ]},
+    {name:'Processos e materiais',items:settingsResources.map(r=>[r.label,r.description,r.to,BookOpen] as [string,string,string,typeof Bell])},
+  ];
+  const match=(t:string,d:string)=>(t+d).toLowerCase().includes(search.toLowerCase());
+  return <div className="space-y-8">
+    <header className="rounded-2xl border bg-card p-6 sm:p-8 space-y-3">
+      <span className="text-xs text-primary font-semibold">Configurações</span>
+      <h1 className="text-2xl sm:text-3xl font-bold">Central de configurações</h1>
+      <p className="text-sm text-muted-foreground">Sua conta, equipe, canais e integrações da agência.</p>
+      <Input className="max-w-sm" aria-label="Buscar configuração" placeholder="Buscar configuração…" value={search} onChange={e=>setSearch(e.target.value)} />
+    </header>
+    {groups.map(g=>{const items=g.items.filter(([t,d])=>match(t,d));return items.length>0&&<section key={g.name} className="space-y-4">
+      <h2 className="text-xs tracking-widest uppercase text-muted-foreground font-semibold">{g.name}</h2>
+      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">{items.map(([t,d,to,I])=><Link key={to} to={to} className="border rounded-xl bg-card p-5 hover:border-primary flex gap-4 items-start"><I className="w-5 h-5 text-primary shrink-0 mt-0.5" /><span><span className="block font-semibold">{t}</span><span className="block text-sm text-muted-foreground mt-1">{d}</span></span></Link>)}</div>
+    </section>;})}
+  </div>;
 }
 function AgencyLegacySettings() {
   const { user } = useAuth();
@@ -111,18 +153,7 @@ function AgencyLegacySettings() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      <div className="flex items-center gap-3">
-        <Bell className="w-6 h-6 text-primary" />
-        <h1 className="text-2xl font-bold text-foreground">Configurações</h1>
-      </div>
-
-      <AccountNameSettings />
-      <section className="rounded-xl border bg-card p-4 sm:p-6 space-y-4" aria-labelledby="settings-resources"><h2 id="settings-resources" className="text-lg font-semibold">Processos e materiais</h2><p className="text-sm text-muted-foreground">Organize os processos e consulte os materiais de apoio da agência.</p><div className="grid sm:grid-cols-2 gap-3">{settingsResources.map(item=><Link key={item.to} to={item.to} className="rounded-lg border p-4 hover:bg-secondary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><h3 className="font-medium">{item.label}</h3><p className="text-xs text-muted-foreground mt-1">{item.description}</p></Link>)}</div></section>
-      <section className="rounded-xl border bg-card p-5 space-y-3"><h2 className="text-lg font-semibold">Conta principal</h2><p className="text-sm text-muted-foreground">Configure a equipe e as integrações da própria Central.</p><div className="grid sm:grid-cols-2 gap-3">{[["mcp","Conexões MCP · Claude, ChatGPT e outras ferramentas"],["whatsapp","WhatsApp · QR Code e API oficial"],["equipe","Funções, permissões e membros"],["google-agenda","Google Agenda"],["rastreamento","Rastreamento de anúncios"],["webhooks","Webhooks"],["canais","E-mail e SMS"],["creditos","Créditos e consumo"]].map(([key,label])=><Link key={key} to={`/configuracoes/${key}`} className="rounded-lg border p-4 hover:bg-secondary">{label}</Link>)}</div></section>
-      <AsaasConexao />
-
-
+    <div className="space-y-6">
       <div className="bg-card border border-border rounded-xl p-6 space-y-5">
         <div className="flex items-center gap-2 mb-2">
           <Mail className="w-5 h-5 text-primary" />

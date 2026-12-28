@@ -1,5 +1,4 @@
 import WorkspaceAiRules from "./WorkspaceAiRules";
-import WorkspaceAiAgent from "./WorkspaceAiAgent";
 import WorkspaceGoogleFeed from "./WorkspaceGoogleFeed";
 import WorkspaceAdDestination from "./WorkspaceAdDestination";
 import { useState } from "react";
@@ -186,7 +185,7 @@ export default function WorkspaceProviders({
             ? [
                 ["meta", "Meta Ads"],
                 ["google_ads", "Google Ads"],
-                ["ai", "IA: atendente e conversões"],
+                ["ai", "Pela IA"],
                 ["links", "Links rastreáveis"],
               ]
             : [
@@ -256,10 +255,7 @@ export default function WorkspaceProviders({
           </p>
         </>
       ) : tab === "ai" ? (
-        <div className="space-y-6">
-          <WorkspaceAiRules workspace={workspace} />
-          <WorkspaceAiAgent workspace={workspace} />
-        </div>
+        <WorkspaceAiRules workspace={workspace} />
       ) : tab === "links" ? (
         <TrackingLinks
           workspace={workspace}
