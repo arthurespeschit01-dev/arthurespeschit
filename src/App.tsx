@@ -32,11 +32,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Clientes = lazy(() => import("./pages/Clientes"));
 const ClientDetail = lazy(() => import("./pages/ClientDetail"));
 const Financeiro = lazy(() => import("./pages/Financeiro"));
-const Processos = lazy(() => import("./pages/Processos"));
-const Estudos = lazy(() => import("./pages/Estudos"));
 const Contratos = lazy(() => import("./pages/Contratos"));
-const Scripts = lazy(() => import("./pages/Scripts"));
-const Objecoes = lazy(() => import("./pages/Objecoes"));
 const Planilha = lazy(() => import("./pages/Planilha"));
 const PlanilhaTeste = lazy(() => import("./pages/PlanilhaTeste"));
 const Tasks = lazy(() => import("./pages/Tasks"));
@@ -52,11 +48,7 @@ function RoutePrefetcher() {
       void import("./pages/Clientes");
       void import("./pages/ClientDetail");
       void import("./pages/Financeiro");
-      void import("./pages/Processos");
-      void import("./pages/Estudos");
       void import("./pages/Contratos");
-      void import("./pages/Scripts");
-      void import("./pages/Objecoes");
       void import("./pages/Planilha");
       void import("./pages/Tasks");
       void import("./pages/UTMGenerator");
@@ -134,11 +126,11 @@ function ProtectedRoutes() {
                 <Route path="/relatorios" element={<RelatoriosDiarios />} />
                 <Route path="/financeiro" element={<Financeiro />} />
                 <Route path="/calculadora" element={<Navigate to="/financeiro" replace />} />
-                <Route path="/processos" element={<Processos />} />
-                <Route path="/estudos" element={<Estudos />} />
+                <Route path="/processos" element={<Navigate to="/configuracoes" replace />} />
+                <Route path="/estudos" element={<Navigate to="/configuracoes" replace />} />
                 <Route path="/contratos" element={<Contratos />} />
-                <Route path="/scripts" element={<Scripts />} />
-                <Route path="/objecoes" element={<Objecoes />} />
+                <Route path="/scripts" element={<Navigate to="/configuracoes" replace />} />
+                <Route path="/objecoes" element={<Navigate to="/configuracoes" replace />} />
                 <Route path="/planilha" element={<Planilha />} />
                 <Route path="/planilha-teste" element={<PlanilhaTeste />} />
                 <Route path="/tasks" element={<Tasks />} />

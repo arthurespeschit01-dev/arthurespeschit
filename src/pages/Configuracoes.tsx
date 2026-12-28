@@ -4,7 +4,6 @@ import AgencyWorkspaceSettings from "@/components/AgencyWorkspaceSettings";
 import AsaasConexao from "@/components/AsaasConexao";
 import {useLocation} from "react-router-dom";
 import {Link} from 'react-router-dom';
-import {settingsResources} from '@/lib/navigation';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -13,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
-import { Bell, Mail, Loader2, Building2, Shield, Wallet, MessageSquare, Bot, Calendar, ChartNoAxesCombined, Webhook, Send, Plug, BookOpen } from 'lucide-react';
+import { Bell, Mail, Loader2, Building2, Shield, Wallet, MessageSquare, Bot, Calendar, ChartNoAxesCombined, Webhook, Send, Plug } from 'lucide-react';
 
 interface NotifConfig {
   saldo_baixo: boolean;
@@ -71,7 +70,6 @@ function SettingsHome(){
       ['Créditos e consumo','Envios e limites das contas conectadas','/configuracoes/creditos',Wallet],
       ['Conexões MCP','Claude, ChatGPT e outras ferramentas','/configuracoes/mcp',Plug],
     ]},
-    {name:'Processos e materiais',items:settingsResources.map(r=>[r.label,r.description,r.to,BookOpen] as [string,string,string,typeof Bell])},
   ];
   const match=(t:string,d:string)=>(t+d).toLowerCase().includes(search.toLowerCase());
   return <div className="space-y-8">

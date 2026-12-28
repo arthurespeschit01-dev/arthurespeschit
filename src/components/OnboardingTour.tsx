@@ -22,7 +22,7 @@ const STEPS: Step[] = [
   {icon:'🗂️',title:'Acompanhe a operação',description:'Organize o onboarding, acompanhe etapas e gere relatórios dos seus clientes na área de Operações.',target:'nav-operacoes'},
   {icon:'📈',title:'Organize o comercial',description:'Configure suas pipelines, crie formulários e registre agendamentos. Respostas dos seus formulários entram no seu CRM.',target:'nav-comercial'},
   {icon:'💰',title:'Financeiro e contratos',description:'Use a área de Gestão para acompanhar recebimentos, pagamentos e contratos da sua agência.',target:'nav-gestao'},
-  {icon:'⚙️',title:'Personalize sua Central',description:'Configure suas integrações e alertas. Processos e materiais de apoio também ficam nas Configurações.',target:'nav-config'},
+  {icon:'⚙️',title:'Personalize sua Central',description:'Configure suas integrações, agentes de IA e alertas.',target:'nav-config'},
   {icon:'🚀',title:'Sua Central está pronta!',description:'Você pode começar cadastrando um cliente ou explorar o dashboard. Seus dados ficam separados das outras contas.'},
 ];
 
