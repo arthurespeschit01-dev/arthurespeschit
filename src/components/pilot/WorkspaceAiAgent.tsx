@@ -24,7 +24,11 @@ interface Agent {
   max_replies: number;
   resume_minutes: number | null;
   test_phones: string[];
+  instructions: string;
+  goal: string;
+  model: string;
 }
+type Knowledge = { id: string; title: string; kind: string; source: string | null; chars: number };
 type Msg = { de: "cliente" | "empresa"; texto: string };
 
 export default function WorkspaceAiAgent({ workspace }: { workspace: string }) {
@@ -37,11 +41,14 @@ export default function WorkspaceAiAgent({ workspace }: { workspace: string }) {
     [message, setMessage] = useState(""),
     [chat, setChat] = useState<Msg[]>([]),
     [typed, setTyped] = useState(""),
-    [status, setStatus] = useState("");
+    [status, setStatus] = useState(""),
+    [kTitle, setKTitle] = useState(""),
+    [kText, setKText] = useState(""),
+    [kUrl, setKUrl] = useState("");
   const q = useQuery({
     queryKey: ["workspace-ai-agent", user?.id, workspace],
     queryFn: async () => {
-      const [agent, stages, threads] = await Promise.all([
+      const [agent, stages, threads, knowledge] = await Promise.all([
         workspaceOperation<Agent>("ai_agent", { workspace_id: workspace }),
         workspaceDb
           .from("agency_workspace_stages")
@@ -52,6 +59,7 @@ export default function WorkspaceAiAgent({ workspace }: { workspace: string }) {
           .from("agency_workspace_ai_threads")
           .select("status")
           .eq("workspace_id", workspace),
+        workspaceOperation<Knowledge[]>("ai_knowledge", { workspace_id: workspace }),
       ]);
       if (stages.error) throw stages.error;
       return {
@@ -62,6 +70,7 @@ export default function WorkspaceAiAgent({ workspace }: { workspace: string }) {
           pipeline: { name: string } | null;
         }[],
         threads: (threads.data || []) as { status: string }[],
+        knowledge,
       };
     },
     refetchOnWindowFocus: false,
@@ -125,6 +134,35 @@ export default function WorkspaceAiAgent({ workspace }: { workspace: string }) {
       setBusy(false);
     }
   };
+  const knowledge = async (body: Record<string, unknown>) => {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await workspaceOperation("add_ai_knowledge", { workspace_id: workspace, ...body });
+      setKTitle("");
+      setKText("");
+      setKUrl("");
+      setMessage("Adicionado à base de conhecimento.");
+      await q.refetch();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const upload = (file: File) => {
+    if (file.size > 10 * 1024 * 1024) return setError("Arquivo maior que 10 MB.");
+    const reader = new FileReader();
+    reader.onload = () =>
+      void knowledge({
+        kind: "arquivo",
+        name: file.name,
+        title: kTitle || file.name,
+        data: String(reader.result).split(",")[1] || "",
+      });
+    reader.readAsDataURL(file);
+  };
   const stageSelect = (k: "qualified_stage_id" | "disqualified_stage_id" | "handoff_stage_id", label: string) => (
     <label className="text-sm block">
       {label}
@@ -151,12 +189,14 @@ export default function WorkspaceAiAgent({ workspace }: { workspace: string }) {
       <section className="border rounded-xl p-4 space-y-3">
         <div className="flex justify-between gap-3">
           <div>
-            <h3 className="font-semibold">Atendente de IA (pré-qualificação)</h3>
+            <h3 className="font-semibold">Atendente de IA (vendedora)</h3>
             <p className="text-sm text-muted-foreground">
-              Responde no WhatsApp só os leads novos (anúncio, link ou frase de
-              entrada), faz as perguntas de qualificação, grava as respostas no
-              lead, move a etapa e passa para a equipe com um resumo. Para de
-              responder assim que alguém da equipe escrever na conversa.
+              Atende como uma vendedora treinada com a base de conhecimento
+              desta empresa: conversa, tira dúvidas, contorna objeções e leva o
+              lead ao objetivo. Responde só leads novos (anúncio, formulário,
+              link rastreado ou frase de entrada), grava o que descobriu no
+              lead, move a etapa e passa para a equipe com um resumo. Para
+              assim que alguém da equipe escrever na conversa.
             </p>
           </div>
           <Switch
@@ -182,7 +222,29 @@ export default function WorkspaceAiAgent({ workspace }: { workspace: string }) {
           <Textarea rows={6} maxLength={8000} value={a.company} onChange={(e) => set("company", e.target.value)} />
         </label>
         <label className="text-sm block">
-          Perguntas de qualificação (uma por linha, na ordem)
+          Objetivo da conversa
+          <Input maxLength={2000} value={a.goal} placeholder="Ex.: agendar uma reunião de diagnóstico com o lead qualificado" onChange={(e) => set("goal", e.target.value)} />
+        </label>
+        <label className="text-sm block">
+          Como ela deve atender e vender (roteiro, argumentos, objeções, regras)
+          <Textarea
+            rows={10}
+            maxLength={20000}
+            value={a.instructions}
+            placeholder={"Ex.: Comece se apresentando e perguntando como pode ajudar.\nSe o lead achar caro, mostre o retorno que outros clientes tiveram.\nSempre convide para uma reunião quando ele demonstrar interesse."}
+            onChange={(e) => set("instructions", e.target.value)}
+          />
+        </label>
+        <label className="text-sm block">
+          Modelo de IA
+          <select className={selectClass} value={a.model} onChange={(e) => set("model", e.target.value)}>
+            <option value="openai/gpt-5.4-mini">Equilibrado (recomendado)</option>
+            <option value="openai/gpt-5.4">Mais inteligente (custa mais)</option>
+            <option value="openai/gpt-5.4-nano">Econômico</option>
+          </select>
+        </label>
+        <label className="text-sm block">
+          O que ela precisa descobrir no meio da conversa (opcional, um por linha)
           <Textarea
             rows={5}
             value={questions}
@@ -243,6 +305,63 @@ export default function WorkspaceAiAgent({ workspace }: { workspace: string }) {
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {message && <p role="status" className="text-sm">{message}</p>}
+      </section>
+      <section className="border rounded-xl p-4 space-y-3">
+        <h3 className="font-semibold">Base de conhecimento</h3>
+        <p className="text-sm text-muted-foreground">
+          Tudo o que a IA sabe sobre esta empresa: produtos, preços, políticas,
+          perguntas frequentes, roteiro de vendas. Adicione textos, arquivos
+          (PDF, DOCX, TXT) ou o site. Ela só responde com base nisso.
+        </p>
+        <div className="space-y-2">
+          {(q.data?.knowledge || []).map((k) => (
+            <div key={k.id} className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
+              <span className="truncate">
+                {k.kind === "site" ? "🌐" : k.kind === "arquivo" ? "📄" : "📝"} {k.title}
+                <span className="text-xs text-muted-foreground"> · {Math.round(k.chars / 1000)} mil caracteres</span>
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  if (!window.confirm(`Remover "${k.title}" da base?`)) return;
+                  void workspaceOperation("delete_ai_knowledge", { workspace_id: workspace, id: k.id }).then(() => q.refetch(), (e) => setError((e as Error).message));
+                }}
+              >
+                Remover
+              </Button>
+            </div>
+          ))}
+          {!q.data?.knowledge?.length && <p className="text-sm text-muted-foreground">Nada na base ainda.</p>}
+        </div>
+        <Input placeholder="Título (ex.: Tabela de preços, Perguntas frequentes)" value={kTitle} maxLength={200} onChange={(e) => setKTitle(e.target.value)} />
+        <Textarea rows={5} placeholder="Cole aqui um texto (ex.: serviços, preços, condições, roteiro de vendas)" value={kText} onChange={(e) => setKText(e.target.value)} />
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={busy || kText.trim().length < 10} onClick={() => void knowledge({ kind: "texto", title: kTitle, content: kText })}>
+            Adicionar texto
+          </Button>
+          <label className="inline-flex">
+            <input
+              type="file"
+              className="hidden"
+              accept=".pdf,.docx,.txt,.md,.csv"
+              disabled={busy}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) upload(f);
+              }}
+            />
+            <span className="inline-flex h-10 items-center rounded-md border px-4 text-sm cursor-pointer">Enviar arquivo</span>
+          </label>
+        </div>
+        <div className="flex gap-2">
+          <Input placeholder="https://site-da-empresa.com.br" value={kUrl} onChange={(e) => setKUrl(e.target.value)} />
+          <Button variant="outline" disabled={busy || !kUrl.trim()} onClick={() => void knowledge({ kind: "site", title: kTitle, url: kUrl.trim() })}>
+            Ler site
+          </Button>
+        </div>
       </section>
       <section className="border rounded-xl p-4 space-y-3">
         <h3 className="font-semibold">Testar uma conversa</h3>
