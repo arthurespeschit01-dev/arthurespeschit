@@ -32,6 +32,7 @@ import {
 } from "../_shared/workspace-triggers.ts";
 import { receiveMetaLead } from "../_shared/workspace-meta.ts";
 import { agentReply, processWorkspaceAgent } from "../_shared/workspace-agent.ts";
+import { fileText, siteText } from "../_shared/workspace-knowledge.ts";
 import { providerMedia } from "../_shared/agency-whatsapp-upload.ts";
 import {
   processWorkspaceActions,
@@ -877,6 +878,9 @@ export async function handle(req: Request) {
       "ai_agent",
       "save_ai_agent",
       "test_ai_agent",
+      "ai_knowledge",
+      "add_ai_knowledge",
+      "delete_ai_knowledge",
       "provider_settings",
       "google_feed_settings",
       "save_google_feed",
@@ -1072,6 +1076,38 @@ export async function handle(req: Request) {
         ),
       );
     }
+    if (["ai_knowledge", "add_ai_knowledge", "delete_ai_knowledge"].includes(body.action)) {
+      let values: Record<string, unknown> = {},
+        op = "list";
+      if (body.action === "delete_ai_knowledge") {
+        if (!uuid(body.id)) throw Error("Item inválido.");
+        op = "delete";
+        values = { id: body.id };
+      }
+      if (body.action === "add_ai_knowledge") {
+        await active(workspace);
+        op = "add";
+        const kind = body.kind,
+          title = String(body.title || "").trim().slice(0, 200);
+        if (kind === "texto") {
+          const content = String(body.content || "").trim();
+          if (content.length < 10 || content.length > 200000)
+            throw Error("Escreva de 10 a 200 mil caracteres.");
+          values = { kind, title: title || "Texto", content };
+        } else if (kind === "site") {
+          values = { kind, title: title || String(body.url), source: String(body.url), content: await siteText(String(body.url || "")) };
+        } else if (kind === "arquivo") {
+          const name = String(body.name || "arquivo");
+          if (typeof body.data !== "string") throw Error("Arquivo inválido.");
+          values = { kind, title: title || name, source: name, content: await fileText(name, body.data) };
+        } else throw Error("Tipo inválido.");
+      }
+      return reply(
+        await checked(
+          db.rpc("agency_workspace_ai_knowledge", { p_workspace: workspace, p_action: op, p_values: values }),
+        ),
+      );
+    }
     if (body.action === "test_ai_agent") {
       const v = body.values || {},
         conversation = Array.isArray(body.conversation)
@@ -1087,7 +1123,7 @@ export async function handle(req: Request) {
       return reply(
         await agentReply({
           api_key: key.api_key,
-          model: key.model || "openai/gpt-5.4-nano",
+          model: /^[a-z0-9-]+\/[a-z0-9.-]+$/.test(String(v.model || "")) ? String(v.model) : "openai/gpt-5.4-mini",
           agent: {
             name: String(v.name || "Assistente").slice(0, 60),
             company: String(v.company || "").slice(0, 8000),
@@ -1096,6 +1132,13 @@ export async function handle(req: Request) {
             never_do: String(v.never_do || "").slice(0, 2000),
             qualify_rule: String(v.qualify_rule || "").slice(0, 2000),
             handoff_when: String(v.handoff_when || "").slice(0, 2000),
+            instructions: String(v.instructions || "").slice(0, 20000),
+            goal: String(v.goal || "").slice(0, 2000),
+            knowledge: String(
+              (await checked(
+                db.rpc("agency_workspace_ai_knowledge", { p_workspace: workspace, p_action: "text", p_values: {} }),
+              )) || "",
+            ),
           },
           lead: { name: "Teste", answers: [] },
           conversation,
