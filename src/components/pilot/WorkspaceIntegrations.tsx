@@ -156,30 +156,6 @@ export default function WorkspaceIntegrations({
           <p className="text-sm text-muted-foreground">
             Seus números e o que cada um pode fazer.
           </p>
-          <div
-            role="tablist"
-            aria-label="Modalidade de conexão WhatsApp"
-            className="inline-flex rounded-lg bg-muted p-1 gap-1"
-          >
-            <Button
-              role="tab"
-              aria-selected={waTab === "ycloud"}
-              variant={waTab === "ycloud" ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setWaTab("ycloud")}
-            >
-              WhatsApp oficial (YCloud)
-            </Button>
-            <Button
-              role="tab"
-              aria-selected={waTab === "official"}
-              variant={waTab === "official" ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setWaTab("official")}
-            >
-              API direta da Meta
-            </Button>
-          </div>
         </>
       )}
       {kind !== "google" && (
