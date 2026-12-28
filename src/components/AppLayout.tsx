@@ -1,6 +1,5 @@
 import {useWorkspaceAccess} from '@/hooks/useWorkspaceAccess';
 import {supabase} from '@/integrations/supabase/client';
-import {settingsResources} from '@/lib/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { syncAllMetaClients } from '@/lib/metaAutoSync';
@@ -132,8 +131,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   };
 
-  const currentGroup=[{name:'Operações',items:operacoesSubItems},{name:'Comercial',items:comercialSubItems},{name:'Gestão',items:gestaoSubItems},{name:'Configurações',items:settingsResources},{name:'Ferramentas',items:ferramentasSubItems}].find(group=>group.items.some(item=>item.to===pathname));
-  const currentPage=[...mainNavItems,...operacoesSubItems,...comercialSubItems,...gestaoSubItems,...settingsResources,...ferramentasSubItems].find(item=>item.to===pathname)?.label||(pathname.startsWith('/clientes/')?'Detalhes do cliente':'Central do Gestor');
+  const currentGroup=[{name:'Operações',items:operacoesSubItems},{name:'Comercial',items:comercialSubItems},{name:'Gestão',items:gestaoSubItems},{name:'Ferramentas',items:ferramentasSubItems}].find(group=>group.items.some(item=>item.to===pathname));
+  const currentPage=[...mainNavItems,...operacoesSubItems,...comercialSubItems,...gestaoSubItems,...ferramentasSubItems].find(item=>item.to===pathname)?.label||(pathname.startsWith('/clientes/')?'Detalhes do cliente':'Central do Gestor');
   const asideWidth = collapsed ? 'lg:w-16' : 'lg:w-64';
 
 
@@ -193,7 +192,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             {workspaceAccess.data===true&&<NavLink to="/subcontas" aria-label="Subcontas de clientes" className={`${collapsed?SIDEBAR_ICON_BUTTON_CLASS:'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm'} text-sidebar-foreground hover:bg-sidebar-accent`}><SidebarIcon icon={Users}/>{!collapsed&&<span>Subcontas de clientes</span>}</NavLink>}
             {renderNavGroup({name:'Gestão',id:'gestao',items:gestaoSubItems,open:gestaoOpen,setOpen:setGestaoOpen})}
             {renderNavGroup({name:'Ferramentas',id:'ferramentas',items:ferramentasSubItems,open:ferramentasOpen,setOpen:setFerramentasOpen})}
-            {(!navSearch||'configurações'.includes(navSearch.toLocaleLowerCase('pt-BR')))&&<NavLink to="/configuracoes" data-tour-id="nav-config" aria-label="Configurações" className={({isActive})=>`${collapsed?SIDEBAR_ICON_BUTTON_CLASS:'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm'} mt-3 border-t border-sidebar-border ${isActive||settingsResources.some(item=>item.to===pathname)?'bg-primary/15 text-primary':'text-sidebar-foreground hover:bg-sidebar-accent'}`}><SidebarIcon icon={Settings}/>{!collapsed&&<span>Configurações</span>}</NavLink>}
+            {(!navSearch||'configurações'.includes(navSearch.toLocaleLowerCase('pt-BR')))&&<NavLink to="/configuracoes" data-tour-id="nav-config" aria-label="Configurações" className={({isActive})=>`${collapsed?SIDEBAR_ICON_BUTTON_CLASS:'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm'} mt-3 border-t border-sidebar-border ${isActive?'bg-primary/15 text-primary':'text-sidebar-foreground hover:bg-sidebar-accent'}`}><SidebarIcon icon={Settings}/>{!collapsed&&<span>Configurações</span>}</NavLink>}
           </nav>
 
           <div className={`p-3 border-t border-sidebar-border ${collapsed ? 'flex flex-col items-center gap-1' : 'space-y-1'}`}>
