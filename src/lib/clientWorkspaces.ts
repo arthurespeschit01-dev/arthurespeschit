@@ -44,7 +44,9 @@ export interface WorkspaceLead {
   tags?: string[];
   assignee_user_id?: string | null;
   source_type?: string;
+  attributes?: Record<string, unknown> | null;
   created_at: string;
+  updated_at?: string;
 }
 export const workspaceKey = (user: string | undefined, id?: string) => [
   "pilot-client-workspaces",
@@ -66,10 +68,16 @@ export function workspaceError(error: unknown) {
   if (e.code === "23505")
     return "Existe um registro duplicado. Confira as etapas e tente novamente.";
   return e.message?.match(
-    /^(Área piloto|Sem permissão|Informe entre|O fluxo|O responsável|O proprietário|Conecte|Este horário|Disponibilidade|Fuso horário|Confira|Bloco|Conexão inválida|Cada saída|Há blocos|Escolha|Somente condições|Conecte todos|Preencha|Etapa não|Etapa repetida|Pipeline não|A agência|Os registros)/,
+    /^(Área piloto|Sem permissão|Informe entre|O fluxo|O responsável|O proprietário|Conecte|Este horário|Disponibilidade|Fuso horário|Confira|Bloco|Conexão inválida|Cada saída|Há blocos|Escolha|Somente condições|Conecte todos|Preencha|Etapa não|Etapa repetida|Pipeline não|A agência|Os registros|Funil da conta inválido|Sem acesso|Responsável não pertence|Crie uma etapa)/,
   )
     ? e.message
     : "Não foi possível concluir. Tente novamente.";
+}
+// Update/delete barrado pela RLS não dá erro: volta vazio. Trata como falta de permissão.
+export function requireRows<T extends { data: unknown; error: unknown }>(r: T) {
+  if (!r.error && Array.isArray(r.data) && !r.data.length)
+    return { ...r, error: { code: "42501" } };
+  return r;
 }
 export async function workspaceList() {
   const { data, error } = await workspaceDb
