@@ -65,7 +65,6 @@ export default function WorkspaceIntegrations({
   useEffect(() => {
     if (q.data?.whatsapp?.transport === "cloud") setWaTab("official");
     if (q.data?.whatsapp?.transport === "ycloud") setWaTab("ycloud");
-    if (q.data?.whatsapp?.transport === "wapi" && q.data.whatsapp.enabled) setWaTab("qr");
   }, [q.data?.whatsapp?.transport]);
   const status = useQuery({
     queryKey: ["workspace-whatsapp-status", user?.id, workspace],
@@ -228,7 +227,7 @@ export default function WorkspaceIntegrations({
                 : q.data.whatsapp.enabled
                   ? "Aguardando o número ficar ativo na YCloud"
                   : "Conexão desativada"
-              : q.data?.whatsapp?.enabled
+              : q.data?.whatsapp?.enabled && q.data.whatsapp.transport === "cloud"
                 ? "Outra conexão está ativa. Desconecte-a antes de usar a YCloud."
                 : "Nenhuma conexão YCloud configurada."}
           </p>
@@ -261,7 +260,7 @@ export default function WorkspaceIntegrations({
               disabled={
                 busy ||
                 !stage ||
-                (!!q.data?.whatsapp?.enabled && q.data.whatsapp.transport !== "ycloud")
+                (!!q.data?.whatsapp?.enabled && q.data.whatsapp.transport === "cloud")
               }
             >
               Salvar e conectar
