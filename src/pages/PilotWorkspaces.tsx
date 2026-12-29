@@ -701,8 +701,8 @@ function WorkspaceView() {
                   )}
                 </section>
                 <p className="text-xs text-muted-foreground">
-                  Os números refletem os leads e as etapas desta pipeline.
-                  Nenhuma conversa da agência entra nestes indicadores.
+                  Os números refletem os leads e as etapas desta pipeline:
+                  quem chegou pelo WhatsApp e quem preencheu formulário.
                 </p>
               </>
             )}
