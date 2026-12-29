@@ -142,6 +142,7 @@ export async function ycloudMedia(key: string, link: string, request: typeof fet
 const REASONS: Record<string, string> = {
   "131047": "Passou de 24h desde a última mensagem do contato. Ele precisa mandar mensagem antes (ou use um modelo aprovado).",
   "131026": "Este número não recebe mensagens do WhatsApp.",
+  "130497": "A Meta está bloqueando envios desta conta do WhatsApp Business para este país. Resolva na Meta/YCloud (país e verificação da empresa).",
   "131053": "O WhatsApp não aceitou o formato do arquivo.",
   "131051": "Tipo de mensagem não aceito pelo WhatsApp.",
   "131049": "O WhatsApp limitou o envio para este contato. Tente mais tarde.",
