@@ -19,9 +19,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-      - uses: supabase/setup-cli@v1
+      # CLI pelo npm: o setup-cli consulta a API do GitHub e esbarra no limite de requisições
+      - uses: actions/setup-node@v4
         with:
-          version: latest
+          node-version: 20
       - name: Escolher funções
         id: f
         env:
@@ -43,5 +44,5 @@ jobs:
         if: steps.f.outputs.list != ''
         run: |
           for f in ${{ steps.f.outputs.list }}; do
-            supabase functions deploy "$f" --project-ref dycyskikaljvokaxsxnh --yes
+            npx --yes supabase@latest functions deploy "$f" --project-ref dycyskikaljvokaxsxnh --yes
           done
