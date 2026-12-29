@@ -122,7 +122,7 @@ const hash = async (s: string) =>
     .join("");
 export async function asset(db: any, workspace: string, path: string) {
   if (
-    !path.startsWith(workspace + "/outgoing/") ||
+    !(path.startsWith(workspace + "/outgoing/") || path.startsWith(workspace + "/incoming/")) ||
     path.includes("..") ||
     !/^[-a-zA-Z0-9_./]+$/.test(path) ||
     path.split("/").length !== 4

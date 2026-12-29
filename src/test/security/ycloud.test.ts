@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { brPhoneVariants } from '../../../supabase/functions/_shared/workspace-cloud';
-import { ycloudEvents, ycloudSignatureOk, ycloudProvider, sameBrPhone, ycloudNumber, ycloudConnect } from '../../../supabase/functions/_shared/workspace-ycloud';
+import { ycloudEvents, ycloudSignatureOk, ycloudProvider, sameBrPhone, ycloudNumber, ycloudConnect, ycloudMedia } from '../../../supabase/functions/_shared/workspace-ycloud';
 
 // jsdom não tem AbortSignal.timeout
 if (!('timeout' in AbortSignal)) (AbortSignal as unknown as { timeout: () => AbortSignal }).timeout = () => new AbortController().signal;
@@ -49,6 +49,16 @@ describe('YCloud', () => {
     expect(brPhoneVariants('5531988887777').sort()).toEqual(['553188887777', '5531988887777'].sort());
     expect(brPhoneVariants('553188887777').sort()).toEqual(['553188887777', '5531988887777'].sort());
     expect(brPhoneVariants('14155550100')).toEqual(['14155550100']);
+  });
+  it('áudio recebido traz o link para baixar, e a chave só vai para a YCloud', async () => {
+    const [ev] = ycloudEvents({ type: 'whatsapp.inbound_message.received', whatsappInboundMessage: { wamid: 'w2', from: '+5531993965128', to: '+553171789803', type: 'audio', audio: { link: 'https://api.ycloud.com/v2/whatsapp/media/download/x', mime_type: 'audio/ogg; codecs=opus' } } }, { instance_id: '553171789803' });
+    expect(ev).toMatchObject({ kind: 'audio', mediaLink: 'https://api.ycloud.com/v2/whatsapp/media/download/x' });
+    const seen: any[] = [];
+    const req = (async (_u: string, init?: RequestInit) => { seen.push(init?.headers); return new Response('abc'); }) as unknown as typeof fetch;
+    expect(await ycloudMedia('k', 'https://api.ycloud.com/a', req)).not.toBeNull();
+    await ycloudMedia('k', 'https://outro.com/a', req);
+    expect(seen[0]).toEqual({ 'X-API-Key': 'k' });
+    expect(seen[1]).toBeUndefined();
   });
   it('acha o número digitado sem o 55 e com o 9', async () => {
     const req = (async () => new Response(JSON.stringify({ items: [{ phoneNumber: '+553171789803' }] }))) as typeof fetch;

@@ -33,7 +33,7 @@ import {
 import { receiveMetaLead } from "../_shared/workspace-meta.ts";
 import { agentReply, processWorkspaceAgent } from "../_shared/workspace-agent.ts";
 import { fileText, siteText } from "../_shared/workspace-knowledge.ts";
-import { providerMedia } from "../_shared/agency-whatsapp-upload.ts";
+import { providerMedia, uploadName } from "../_shared/agency-whatsapp-upload.ts";
 import {
   processWorkspaceActions,
   providerConfig,
@@ -56,7 +56,7 @@ import {
   syncGoogle,
 } from "../_shared/workspace-google.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.103.2";
-import { ycloudProvider, ycloudEvents, ycloudSignatureOk, ycloudConnect, ycloudNumber, ycloudNumberEnds } from "../_shared/workspace-ycloud.ts";
+import { ycloudProvider, ycloudMedia, ycloudEvents, ycloudSignatureOk, ycloudConnect, ycloudNumber, ycloudNumberEnds } from "../_shared/workspace-ycloud.ts";
 import {
   formAnswers,
   publicContact,
@@ -197,6 +197,22 @@ async function work(workspace: string) {
     db.rpc("agency_workspace_process_due", { p_workspace: workspace }),
   );
 }
+// Guarda no storage a mídia recebida/enviada pelo celular para tocar o áudio e ver a imagem na Central.
+async function saveMedia(c: any, messageId: string, event: any) {
+  try {
+    const blob = await ycloudMedia(c.token, event.mediaLink);
+    if (!blob) return;
+    const mime = event.mediaMime.split(";")[0] || blob.type || "application/octet-stream";
+    const ext = ({ "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/aac": "aac", "audio/amr": "amr", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "application/pdf": "pdf" } as Record<string, string>)[mime] || "bin";
+    const name = uploadName(event.fileName || `${event.kind}.${ext}`);
+    const path = `${c.workspace_id}/incoming/${messageId}/${name}`;
+    const up = await db.storage.from("workspace-automation-assets").upload(path, blob, { contentType: mime, upsert: true });
+    if (up.error) return;
+    await db.from("agency_workspace_messages").update({ media_path: path }).eq("id", messageId).eq("workspace_id", c.workspace_id);
+  } catch {
+    /* mídia é opcional: a mensagem já foi gravada */
+  }
+}
 // Envia só a fila de mensagens (sem IA, agenda ou automações).
 async function sendOutbox(workspace: string, c: any) {
   for (let i = 0; i < 5; i++) {
@@ -213,7 +229,7 @@ async function sendOutbox(workspace: string, c: any) {
         ? providerMedia(
             await asset(db, workspace, m.media_path),
             m.phone,
-            m.body,
+            m.body === "[anexo]" ? "" : m.body,
           )
         : null;
       const result = await provider(
@@ -543,12 +559,13 @@ export async function handle(req: Request) {
         return reply({ error: "Assinatura inválida." }, 403);
       await active(c.workspace_id);
       const events = ycloudEvents(body, c);
+      const saves: Promise<unknown>[] = [];
       // Usa o número ativo salvo no banco: consultar a YCloud a cada evento perdia mensagens quando a API oscilava.
       if (events.length && c.active_account_id)
         try {
           for (const event of events) {
             await receiveOptOut(db, c.workspace_id, event);
-            await checked(
+            const messageId = await checked(
               db.rpc("agency_workspace_ingest_message", {
                 p_workspace: c.workspace_id,
                 p_account: c.active_account_id,
@@ -561,12 +578,13 @@ export async function handle(req: Request) {
                 },
               }),
             );
+            if (event.mediaLink && messageId) saves.push(saveMedia(c, messageId, event));
           }
         } catch {
           // 5xx faz a YCloud reenviar o evento; o ingest ignora o que já foi gravado.
           return reply({ error: "Falha temporária." }, 503);
         }
-      const job = work(c.workspace_id).catch(() => {});
+      const job = Promise.all([...saves, work(c.workspace_id)]).catch(() => {});
       const runtime = (globalThis as any).EdgeRuntime;
       if (runtime?.waitUntil) runtime.waitUntil(job);
       else await job;
@@ -1547,17 +1565,21 @@ export async function handle(req: Request) {
         !validWhatsappAddress(phone) ||
         !uuid(body.request_id) ||
         typeof body.text !== "string" ||
-        !body.text.trim() ||
+        (!body.text.trim() && !body.media_path) ||
         body.text.length > 4000
       )
         throw Error("Mensagem ou destinatário inválido.");
+      // valida que o anexo é desta empresa antes de enfileirar
+      if (body.media_path) await asset(db, workspace, String(body.media_path));
       await checked(
         db.from("agency_workspace_message_outbox").upsert(
           {
             workspace_id: workspace,
             account_id: state.account_id,
             phone,
-            body: body.text.trim(),
+            // a fila exige texto: anexo sem legenda vai com o marcador "[anexo]" (não é enviado como legenda)
+            body: body.text.trim() || "[anexo]",
+            ...(body.media_path ? { media_path: String(body.media_path) } : {}),
             request_id: body.request_id,
           },
           { onConflict: "workspace_id,request_id", ignoreDuplicates: true },

@@ -1,4 +1,5 @@
 import WorkspaceMessageAsset from "./WorkspaceMessageAsset";
+import AudioRecorder from "@/components/AudioRecorder";
 import { useAuth } from "@/contexts/AuthContext";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -58,6 +59,7 @@ export default function WorkspaceConversations({
     [text, setText] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
+    [file, setFile] = useState<File | null>(null),
     [request, setRequest] = useState(() => crypto.randomUUID());
   const status = useQuery({
     queryKey: ["workspace-whatsapp-status", user?.id, workspace],
@@ -203,6 +205,7 @@ export default function WorkspaceConversations({
                     if (p) {
                       setPhone(p.replace(/\D/g, ""));
                       setText("");
+                      setFile(null);
                       setRequest(crypto.randomUUID());
                     }
                   }}
@@ -358,7 +361,9 @@ export default function WorkspaceConversations({
                       path={m.media_path}
                     />
                   )}
-                  <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                  {!(m.media_path && /^\[(anexo|audio|imagem|video|documento|image|document)\]$/.test(m.body)) && (
+                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                  )}
                   <p className="text-[10px] opacity-80 mt-1">
                     {dateLabel(m.created_at)}
                   </p>
@@ -372,20 +377,38 @@ export default function WorkspaceConversations({
                   e.preventDefault();
                   setBusy(true);
                   setError("");
-                  void workspaceOperation<{ status: string; error?: string }>(
-                    "send",
-                    {
-                      workspace_id: workspace,
-                      account_id: account,
-                      phone: target,
-                      text,
-                      request_id: request,
-                    },
-                  )
+                  void (async () => {
+                    let media_path: string | undefined;
+                    if (file) {
+                      const up = await workspaceOperation<{ path: string; token: string }>(
+                        "asset_upload",
+                        { workspace_id: workspace, name: file.name, size: file.size },
+                      );
+                      const r = await workspaceDb.storage
+                        .from("workspace-automation-assets")
+                        .uploadToSignedUrl(up.path, up.token, file, {
+                          contentType: file.type || "application/octet-stream",
+                        });
+                      if (r.error) throw r.error;
+                      media_path = up.path;
+                    }
+                    return workspaceOperation<{ status: string; error?: string }>(
+                      "send",
+                      {
+                        workspace_id: workspace,
+                        account_id: account,
+                        phone: target,
+                        text,
+                        media_path,
+                        request_id: request,
+                      },
+                    );
+                  })()
                     .then((r) => {
                       if (r.status === "failed" || r.status === "uncertain")
                         throw Error(r.error || "Envio não confirmado.");
                       setText("");
+                      setFile(null);
                       setRequest(crypto.randomUUID());
                       void client.invalidateQueries({
                         queryKey: [
@@ -411,13 +434,47 @@ export default function WorkspaceConversations({
                       setRequest(crypto.randomUUID());
                     }}
                   />
+                  <label className="inline-flex items-center px-2 text-lg cursor-pointer" title="Anexar arquivo">
+                    📎
+                    <input
+                      type="file"
+                      className="sr-only"
+                      aria-label="Anexar arquivo"
+                      accept="image/*,audio/*,video/*,application/pdf"
+                      disabled={!write || busy}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!f) return;
+                        if (f.size > 16 * 1024 * 1024) return setError("Selecione um arquivo de até 16 MB.");
+                        setFile(f);
+                        setRequest(crypto.randomUUID());
+                      }}
+                    />
+                  </label>
+                  <AudioRecorder
+                    disabled={!write || busy}
+                    onError={setError}
+                    onFile={(f) => {
+                      setFile(f);
+                      setRequest(crypto.randomUUID());
+                    }}
+                  />
                   <Button
                     type="submit"
-                    disabled={!write || busy || !text.trim()}
+                    disabled={!write || busy || (!text.trim() && !file)}
                   >
                     {busy ? "Enviando…" : "Enviar"}
                   </Button>
                 </div>
+                {file && (
+                  <p className="text-xs flex items-center gap-2">
+                    Anexo: {file.name}
+                    <button type="button" className="underline" onClick={() => setFile(null)}>
+                      remover
+                    </button>
+                  </p>
+                )}
                 {error && (
                   <p role="alert" className="text-xs text-destructive">
                     {error}

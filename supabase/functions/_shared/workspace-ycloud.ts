@@ -93,6 +93,10 @@ export function ycloudEvents(payload: any, c: any) {
     direction: inbound ? "entrada" : "saida",
     isGroup: false,
     kind: ({ image: "imagem", audio: "audio", video: "video", document: "documento" } as Record<string, string>)[type] || "texto",
+    // link da mídia (baixado depois e guardado no storage); a YCloud exige a chave para baixar
+    mediaLink: /^https:\/\//.test(String(content.link || "")) ? String(content.link) : "",
+    mediaMime: String(content.mime_type || ""),
+    fileName: String(content.filename || ""),
     // eco (saída) não traz o nome do contato: vazio para não trocar o nome salvo pelo número
     contactName: inbound ? String(m.customerProfile?.name || "") : "",
     createdAt: new Date(Number.isFinite(stamp) && stamp <= Date.now() + 300000 ? stamp : Date.now()).toISOString(),
@@ -122,4 +126,14 @@ export async function ycloudConnect(key: string, phone: string, webhookUrl: stri
   }, request);
   if (!hook?.secret) throw Error("A YCloud não devolveu o segredo do webhook.");
   return { wabaId: String(n.wabaId || ""), status: String(n.status || ""), secret: String(hook.secret) };
+}
+
+// Baixa a mídia da mensagem da YCloud. Só manda a chave para o domínio da própria YCloud.
+export async function ycloudMedia(key: string, link: string, request: typeof fetch = fetch) {
+  const url = new URL(link);
+  if (url.protocol !== "https:") return null;
+  const r = await request(link, url.hostname.endsWith("ycloud.com") ? { headers: { "X-API-Key": key } } : {});
+  if (!r.ok) return null;
+  const blob = await r.blob();
+  return blob.size > 0 && blob.size <= 16777216 ? blob : null;
 }
