@@ -239,13 +239,18 @@ export function cloudMessage(path: string, body: any) {
     },
   };
 }
+// Celular do Brasil chega com ou sem o 9 extra: as duas grafias são o mesmo contato.
+export const brPhoneVariants = (d: string) =>
+  /^55[0-9]{10,11}$/.test(d)
+    ? [...new Set([d, d.slice(0, 4) + d.slice(-8), d.slice(0, 4) + "9" + d.slice(-8)])]
+    : [d];
 export async function cloudWithinWindow(db: any, c: any, phone: string) {
   const { data, error } = await db
     .from("agency_workspace_messages")
     .select("created_at")
     .eq("workspace_id", c.workspace_id)
     .eq("account_id", c.active_account_id)
-    .eq("phone", phone)
+    .in("phone", brPhoneVariants(phone))
     .eq("direction", "entrada")
     .gte("created_at", new Date(Date.now() - 86400000).toISOString())
     .limit(1);
