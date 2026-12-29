@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { brPhoneVariants } from '../../../supabase/functions/_shared/workspace-cloud';
-import { ycloudEvents, ycloudSignatureOk, ycloudProvider, sameBrPhone, ycloudNumber, ycloudConnect, ycloudMedia } from '../../../supabase/functions/_shared/workspace-ycloud';
+import { ycloudEvents, ycloudSignatureOk, ycloudProvider, sameBrPhone, ycloudNumber, ycloudConnect, ycloudMedia, ycloudStatus } from '../../../supabase/functions/_shared/workspace-ycloud';
 
 // jsdom não tem AbortSignal.timeout
 if (!('timeout' in AbortSignal)) (AbortSignal as unknown as { timeout: () => AbortSignal }).timeout = () => new AbortController().signal;
@@ -59,6 +59,11 @@ describe('YCloud', () => {
     await ycloudMedia('k', 'https://outro.com/a', req);
     expect(seen[0]).toEqual({ 'X-API-Key': 'k' });
     expect(seen[1]).toBeUndefined();
+  });
+  it('status de entrega: falha traz o motivo em português', () => {
+    expect(ycloudStatus({ type: 'whatsapp.message.updated', whatsappMessage: { wamid: 'w', status: 'failed', errorCode: '131053', errorMessage: 'x' } })).toEqual({ wamid: 'w', status: 'failed', error: 'O WhatsApp não aceitou o formato do arquivo.' });
+    expect(ycloudStatus({ type: 'whatsapp.message.updated', whatsappMessage: { wamid: 'w', status: 'read' } })).toEqual({ wamid: 'w', status: 'read', error: null });
+    expect(ycloudStatus({ type: 'outro' })).toBeNull();
   });
   it('acha o número digitado sem o 55 e com o 9', async () => {
     const req = (async () => new Response(JSON.stringify({ items: [{ phoneNumber: '+553171789803' }] }))) as typeof fetch;

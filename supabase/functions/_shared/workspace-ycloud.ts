@@ -121,7 +121,7 @@ export async function ycloudConnect(key: string, phone: string, webhookUrl: stri
     if (h.url === webhookUrl && h.id) await ycloud(key, `webhookEndpoints/${h.id}`, "DELETE", undefined, request).catch(() => null);
   const hook = await ycloud(key, "webhookEndpoints", "POST", {
     url: webhookUrl,
-    enabledEvents: ["whatsapp.inbound_message.received", "whatsapp.echo_message.created", "whatsapp.smb.message.echoes"],
+    enabledEvents: ["whatsapp.inbound_message.received", "whatsapp.echo_message.created", "whatsapp.smb.message.echoes", "whatsapp.message.updated"],
     description: "Central do Gestor",
   }, request);
   if (!hook?.secret) throw Error("A YCloud não devolveu o segredo do webhook.");
@@ -136,4 +136,25 @@ export async function ycloudMedia(key: string, link: string, request: typeof fet
   if (!r.ok) return null;
   const blob = await r.blob();
   return blob.size > 0 && blob.size <= 16777216 ? blob : null;
+}
+
+// Status de entrega (whatsapp.message.updated): o envio é aceito na hora e só depois a Meta diz se entregou ou falhou.
+const REASONS: Record<string, string> = {
+  "131047": "Passou de 24h desde a última mensagem do contato. Ele precisa mandar mensagem antes (ou use um modelo aprovado).",
+  "131026": "Este número não recebe mensagens do WhatsApp.",
+  "131053": "O WhatsApp não aceitou o formato do arquivo.",
+  "131051": "Tipo de mensagem não aceito pelo WhatsApp.",
+  "131049": "O WhatsApp limitou o envio para este contato. Tente mais tarde.",
+};
+export function ycloudStatus(payload: any) {
+  if (payload?.type !== "whatsapp.message.updated") return null;
+  const m = payload.whatsappMessage || {};
+  const status = String(m.status || "");
+  if (!m.wamid || !["sent", "delivered", "read", "failed"].includes(status)) return null;
+  const code = String(m.errorCode || "");
+  return {
+    wamid: String(m.wamid),
+    status,
+    error: status === "failed" ? (REASONS[code] || String(m.errorMessage || "Não entregue.")).slice(0, 300) : null,
+  };
 }

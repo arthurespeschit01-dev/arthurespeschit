@@ -56,7 +56,7 @@ import {
   syncGoogle,
 } from "../_shared/workspace-google.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.103.2";
-import { ycloudProvider, ycloudMedia, ycloudEvents, ycloudSignatureOk, ycloudConnect, ycloudNumber, ycloudNumberEnds } from "../_shared/workspace-ycloud.ts";
+import { ycloudProvider, ycloudMedia, ycloudStatus, ycloudEvents, ycloudSignatureOk, ycloudConnect, ycloudNumber, ycloudNumberEnds } from "../_shared/workspace-ycloud.ts";
 import {
   formAnswers,
   publicContact,
@@ -558,6 +558,17 @@ export async function handle(req: Request) {
       if (!(await ycloudSignatureOk(raw, req.headers.get("ycloud-signature") || "", c.ycloud_secret || "")))
         return reply({ error: "Assinatura inválida." }, 403);
       await active(c.workspace_id);
+      const st = ycloudStatus(body);
+      if (st) {
+        // "read" não volta para "delivered" se os eventos chegarem fora de ordem
+        const rank = ["sent", "delivered", "read", "failed"];
+        const { data: row } = await db.from("agency_workspace_messages").select("id,delivery_status").eq("workspace_id", c.workspace_id).eq("provider_id", st.wamid).maybeSingle();
+        if (row && (st.status === "failed" || rank.indexOf(st.status) > rank.indexOf(row.delivery_status || "")))
+          await db.from("agency_workspace_messages").update({ delivery_status: st.status, delivery_error: st.error }).eq("id", row.id);
+        if (st.status === "failed")
+          await db.from("agency_workspace_message_outbox").update({ status: "failed", error: st.error, updated_at: new Date().toISOString() }).eq("workspace_id", c.workspace_id).eq("provider_id", st.wamid);
+        return reply({ ok: true });
+      }
       const events = ycloudEvents(body, c);
       const saves: Promise<unknown>[] = [];
       // Usa o número ativo salvo no banco: consultar a YCloud a cada evento perdia mensagens quando a API oscilava.
