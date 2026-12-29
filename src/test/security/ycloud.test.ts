@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { brPhoneVariants } from '../../../supabase/functions/_shared/workspace-cloud';
 import { ycloudEvents, ycloudSignatureOk, ycloudProvider, sameBrPhone, ycloudNumber, ycloudConnect } from '../../../supabase/functions/_shared/workspace-ycloud';
 
 // jsdom não tem AbortSignal.timeout
@@ -39,7 +40,15 @@ describe('YCloud', () => {
   });
   it('mensagem enviada pelo celular entra como saída', () => {
     const ev = ycloudEvents({ type: 'whatsapp.smb.message.echoes', whatsappMessage: { wamid: 'w1', from: '+553171789803', to: '+5531993965128', type: 'text', text: { body: 'oi, tudo bem?' } } }, { instance_id: '553171789803' });
-    expect(ev).toMatchObject([{ direction: 'saida', phone: '5531993965128', body: 'oi, tudo bem?' }]);
+    expect(ev).toMatchObject([{ direction: 'saida', phone: '5531993965128', body: 'oi, tudo bem?', contactName: '' }]);
+  });
+  it('aceita o número da empresa com ou sem o 9', () => {
+    expect(ycloudEvents(evento, { ...c, instance_id: '553199990000' })).toHaveLength(1);
+  });
+  it('janela de 24h procura o contato com e sem o 9', () => {
+    expect(brPhoneVariants('5531988887777').sort()).toEqual(['553188887777', '5531988887777'].sort());
+    expect(brPhoneVariants('553188887777').sort()).toEqual(['553188887777', '5531988887777'].sort());
+    expect(brPhoneVariants('14155550100')).toEqual(['14155550100']);
   });
   it('acha o número digitado sem o 55 e com o 9', async () => {
     const req = (async () => new Response(JSON.stringify({ items: [{ phoneNumber: '+553171789803' }] }))) as typeof fetch;
@@ -63,7 +72,7 @@ describe('YCloud', () => {
   it('envia texto pelo sendDirectly com DDI', async () => {
     const chamadas: any[] = [];
     const fake = (async (url: string, init: any) => { chamadas.push({ url, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ id: 'y1', wamid: 'wamid.9' }), { status: 200 }); }) as any;
-    const chain: any = { select: () => chain, eq: () => chain, gte: () => chain, limit: async () => ({ data: [{ created_at: new Date().toISOString() }], error: null }) };
+    const chain: any = { select: () => chain, eq: () => chain, in: () => chain, gte: () => chain, limit: async () => ({ data: [{ created_at: new Date().toISOString() }], error: null }) };
     const db = { from: () => chain };
     const r = await ycloudProvider(db, c, 'message/send-text', { phone: '5531988887777', message: 'Olá' }, fake).catch((e: Error) => e);
     expect(r).toEqual({ messageId: 'wamid.9' });

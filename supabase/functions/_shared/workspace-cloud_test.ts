@@ -138,6 +138,9 @@ Deno.test(
       eq() {
         return this;
       },
+      in() {
+        return this;
+      },
       gte() {
         return this;
       },

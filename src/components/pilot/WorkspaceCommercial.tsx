@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import {
   workspaceDb,
   workspaceError,
+  type WorkspaceLead,
+  type WorkspacePipeline,
   type WorkspaceStage,
 } from "@/lib/clientWorkspaces";
 import {
@@ -35,6 +37,7 @@ import WorkspaceConversations from "./WorkspaceConversations";
 import { useState } from "react";
 interface Task {
   id: string;
+  lead_id: string | null;
   title: string;
   completed: boolean;
   due_at: string | null;
@@ -52,6 +55,10 @@ export default function WorkspaceCommercial({
   manage,
   write,
   primary = false,
+  pipelines = [],
+  leads = [],
+  crmWrite = false,
+  base = "",
 }: {
   workspace: string;
   owner: string;
@@ -60,6 +67,10 @@ export default function WorkspaceCommercial({
   manage: boolean;
   write: boolean;
   primary?: boolean;
+  pipelines?: WorkspacePipeline[];
+  leads?: WorkspaceLead[];
+  crmWrite?: boolean;
+  base?: string;
 }) {
   const { user } = useAuth(),
     client = useQueryClient(),
@@ -131,6 +142,11 @@ export default function WorkspaceCommercial({
         key={workspace}
         workspace={workspace}
         write={write}
+        leads={leads}
+        pipelines={pipelines}
+        stages={stages}
+        crmWrite={crmWrite}
+        base={base}
       />
     );
   if (
@@ -169,6 +185,7 @@ export default function WorkspaceCommercial({
     flows = data.flows as WorkspaceFlow[],
     runs = data.flow_runs as FlowRun[],
     members = data.members as TeamMember[];
+  const leadName = (t: Task) => leads.find((l) => l.id === t.lead_id)?.name || "";
   if (section === "inicio") {
     const upcoming = appointments
       .filter(
@@ -186,12 +203,12 @@ export default function WorkspaceCommercial({
           </p>
           <div className="flex flex-wrap gap-3 mt-5">
             <Button asChild>
-              <Link to={"/subcontas/" + workspace + "/conversas"}>
+              <Link to={(primary ? "/conta/" : "/subcontas/") + workspace + "/conversas"}>
                 Abrir conversas
               </Link>
             </Button>
             <Button variant="outline" asChild>
-              <Link to={"/subcontas/" + workspace + "/crm"}>Acessar CRM</Link>
+              <Link to={(primary ? "/conta/" : "/subcontas/") + workspace + "/crm"}>Acessar CRM</Link>
             </Button>
           </div>
         </header>
@@ -239,6 +256,7 @@ export default function WorkspaceCommercial({
                 }
               />
               {t.title}
+              {leadName(t) && <span className="text-muted-foreground">· {leadName(t)}</span>}
             </label>
           ))}
           {!openTasks.length && (
@@ -306,6 +324,8 @@ export default function WorkspaceCommercial({
         <>
           <WorkspaceSalesDashboard workspace={workspace} />
           <WorkspaceNotificationInbox workspace={workspace} />
+          {/* Na conta principal os formulários ficam na base antiga: estes números viriam zerados. */}
+          {!primary && (
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
             {[
               ["Formulários recebidos", responses.length],
@@ -341,6 +361,7 @@ export default function WorkspaceCommercial({
               </div>
             ))}
           </div>
+          )}
           <div className="grid lg:grid-cols-2 gap-4">
             <section className="border rounded-xl bg-card p-4 space-y-3">
               <h3 className="font-semibold">Tarefas de atendimento</h3>
@@ -368,6 +389,11 @@ export default function WorkspaceCommercial({
                     />
                     <span>
                       {t.title}
+                      {leadName(t) && (
+                        <span className="block text-xs text-muted-foreground">
+                          Lead: {leadName(t)}
+                        </span>
+                      )}
                       {t.due_at && (
                         <span className="block text-xs text-muted-foreground">
                           Prazo: {dateLabel(t.due_at)}

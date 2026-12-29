@@ -2,7 +2,7 @@ import { useLoginAccess } from "@/hooks/useLoginAccess";
 import WorkspaceCrmTools from "@/components/pilot/WorkspaceCrmTools";
 import WorkspaceNavigation from "@/components/pilot/WorkspaceNavigation";
 import WorkspaceCommercial from "@/components/pilot/WorkspaceCommercial";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Link,
   NavLink,
@@ -41,6 +41,7 @@ import {
   workspaceKey,
   workspaceError,
   money,
+  requireRows,
   type ClientWorkspace,
   type WorkspaceLead,
 } from "@/lib/clientWorkspaces";
@@ -48,7 +49,17 @@ import {
   WorkspaceDialog,
   LeadDialog,
   PipelineDialog,
+  closeLead,
 } from "@/components/pilot/WorkspaceDialogs";
+import {
+  filterLeads,
+  initials,
+  leadSummary,
+  relativeTime,
+  sourceLabels,
+  whatsappDigits,
+} from "@/lib/workspaceCrm";
+import type { TeamMember } from "@/lib/workspaceCommercial";
 function Menu({
   label,
   children,
@@ -359,7 +370,20 @@ function WorkspaceView() {
     [workspaceDialog, setWorkspaceDialog] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [search, setSearch] = useState("");
+    [search, setSearch] = useState(""),
+    [filter, setFilter] = useState({ source: "", tag: "", assignee: "", mine: false }),
+    [days, setDays] = useState(30);
+  const members = useQuery({
+    queryKey: ["workspace-members", user?.id, workspaceId],
+    queryFn: async () => {
+      const r = await workspaceDb
+        .from("agency_workspace_members")
+        .select("user_id,display_name,email,role")
+        .eq("workspace_id", workspaceId);
+      if (r.error) throw r.error;
+      return r.data as TeamMember[];
+    },
+  });
   const refresh = () =>
     void client.invalidateQueries({
       queryKey: ["pilot-client-workspaces", user?.id],
@@ -371,7 +395,24 @@ function WorkspaceView() {
       data?.pipelines.find((p) => p.is_default) ||
       data?.pipelines[0],
     stages = data?.stages.filter((s) => s.pipeline_id === pipeline?.id) || [],
-    leads = data?.leads.filter((l) => l.pipeline_id === pipeline?.id) || [];
+    leads = data?.leads.filter((l) => l.pipeline_id === pipeline?.id) || [],
+    shown = filterLeads(leads, {
+      search,
+      source: filter.source,
+      tag: filter.tag,
+      assignee: filter.assignee,
+      mine: filter.mine ? user?.id : null,
+    }),
+    team = members.data || [];
+  // ?lead=<id> (vindo da conversa) abre a ficha do lead na pipeline dele.
+  const leadParam = new URLSearchParams(location.search).get("lead");
+  useEffect(() => {
+    const target = leadParam && data?.leads.find((l) => l.id === leadParam);
+    if (!target) return;
+    setPipelineId(target.pipeline_id);
+    setLeadDialog(target);
+    navigate(location.pathname, { replace: true });
+  }, [leadParam, data?.leads, location.pathname, navigate]);
   const base = `/${w?.account_kind === "agency" ? "conta" : "subcontas"}/${workspaceId}`,
     section =
       location.pathname.split("/").pop() === workspaceId
@@ -411,6 +452,9 @@ function WorkspaceView() {
   const manage =
     w?.status === "active" &&
     (scoped?.manage ?? !!data?.permissions.can_manage);
+  const crmWrite =
+    w?.status === "active" &&
+    (data?.permissions.modules?.crm?.write ?? !!data?.permissions.can_write);
   const operation = async (action: () => PromiseLike<{ error: unknown }>) => {
     setBusy(true);
     setError("");
@@ -425,13 +469,21 @@ function WorkspaceView() {
     }
   };
   const moveLead = (lead: WorkspaceLead, stage: string) =>
-    void operation(() =>
-      workspaceDb
-        .from("agency_workspace_leads")
-        .update({ stage_id: stage })
-        .eq("id", lead.id)
-        .eq("workspace_id", workspaceId),
+    void operation(async () =>
+      requireRows(
+        await workspaceDb
+          .from("agency_workspace_leads")
+          .update({ stage_id: stage })
+          .eq("id", lead.id)
+          .eq("workspace_id", workspaceId)
+          .select("id"),
+      ),
     );
+  const close = (lead: WorkspaceLead, kind: "won" | "lost") =>
+    void operation(async () => {
+      await closeLead(lead, data?.stages || [], kind);
+      return { error: null };
+    });
   if (query.isPending)
     return (
       <p role="status" className="p-8">
@@ -467,12 +519,7 @@ function WorkspaceView() {
         replace
       />
     );
-  const won = leads.filter(
-      (l) => stages.find((s) => s.id === l.stage_id)?.kind === "won",
-    ),
-    lost = leads.filter(
-      (l) => stages.find((s) => s.id === l.stage_id)?.kind === "lost",
-    );
+  const summary = leadSummary(leads, stages, Date.now() - days * 86400000);
   return (
     <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] min-h-[calc(100dvh-4rem)]">
       <aside className="border-b lg:border-b-0 lg:border-r p-4 space-y-4 bg-sidebar">
@@ -635,38 +682,46 @@ function WorkspaceView() {
                 )}
               </div>
             )}
-            {!["settings", "crm"].includes(section) && (
-              <WorkspaceCommercial
-                key={workspaceId + section}
-                workspace={workspaceId}
-                primary={w.account_kind === "agency"}
-                owner={w.owner_user_id}
-                section={section}
-                stages={data?.stages || []}
-                manage={manage}
-                write={enabled}
-              />
-            )}
             {section === "dashboard" && (
               <>
-                <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-                  {[
-                    ["Total de leads", leads.length],
-                    ["Em aberto", leads.length - won.length - lost.length],
-                    ["Ganhos", won.length],
-                    [
-                      "Valor ganho",
-                      money(won.reduce((sum, l) => sum + Number(l.value), 0)),
-                    ],
-                  ].map(([label, value]) => (
-                    <div key={label} className="border rounded-xl bg-card p-4">
-                      <p className="text-xs text-muted-foreground">{label}</p>
-                      <p className="text-xl font-bold mt-2 break-words">
-                        {value}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                <section className="border rounded-xl bg-card p-4 space-y-3">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <h2 className="font-semibold">Leads</h2>
+                    <select
+                      aria-label="Período dos leads"
+                      className="h-10 rounded-md border bg-background px-3 text-sm"
+                      value={days}
+                      onChange={(e) => setDays(Number(e.target.value))}
+                    >
+                      {[7, 30, 90].map((n) => (
+                        <option key={n} value={n}>
+                          Últimos {n} dias
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 xl:grid-cols-6 gap-3">
+                    {[
+                      ["Novos no período", summary.fresh],
+                      ["Em aberto", summary.open],
+                      ["Ganhos", summary.won],
+                      ["Perdidos", summary.lost],
+                      ["Valor em aberto", money(summary.openValue)],
+                      ["Valor ganho", money(summary.wonValue)],
+                    ].map(([label, value]) => (
+                      <div key={label} className="border rounded-lg p-3">
+                        <p className="text-xs text-muted-foreground">{label}</p>
+                        <p className="text-xl font-bold mt-1 break-words">{value}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Novos por origem:{" "}
+                    {Object.entries(summary.bySource)
+                      .map(([k, n]) => `${sourceLabels[k] || k} ${n}`)
+                      .join(" · ") || "nenhum"}
+                  </p>
+                </section>
                 <section className="border rounded-xl bg-card p-4 space-y-4">
                   <h2 className="font-semibold">Distribuição por etapa</h2>
                   {stages
@@ -701,29 +756,94 @@ function WorkspaceView() {
                   )}
                 </section>
                 <p className="text-xs text-muted-foreground">
-                  Os números refletem os leads e as etapas desta pipeline:
-                  quem chegou pelo WhatsApp e quem preencheu formulário.
+                  Os números refletem os leads e as etapas desta pipeline,
+                  de todas as origens (WhatsApp, formulário, manual).
                 </p>
               </>
+            )}
+            {!["settings", "crm"].includes(section) && (
+              <WorkspaceCommercial
+                key={workspaceId + section}
+                workspace={workspaceId}
+                primary={w.account_kind === "agency"}
+                owner={w.owner_user_id}
+                section={section}
+                stages={data?.stages || []}
+                pipelines={data?.pipelines || []}
+                leads={data?.leads || []}
+                crmWrite={!!crmWrite}
+                base={base}
+                manage={manage}
+                write={enabled}
+              />
             )}
             {section === "crm" && (
               <>
                 <WorkspaceCrmTools
                   workspace={workspaceId}
-                  leads={leads}
+                  leads={shown}
                   stages={data?.stages || []}
                   write={enabled}
                   selectLead={setLeadDialog}
                   view={crmView}
                   onViewChange={setCrmView}
                 />
-                <Input
-                  aria-label="Buscar leads na subconta"
-                  placeholder="Buscar por nome, telefone ou e-mail…"
-                  className="max-w-xl"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
+                <div className="flex flex-wrap gap-2 items-center">
+                  <Input
+                    aria-label="Buscar leads na subconta"
+                    placeholder="Buscar por nome, telefone ou e-mail…"
+                    className="max-w-sm"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                  <select
+                    aria-label="Filtrar por origem"
+                    className="h-10 rounded-md border bg-background px-2 text-sm"
+                    value={filter.source}
+                    onChange={(e) => setFilter((f) => ({ ...f, source: e.target.value }))}
+                  >
+                    <option value="">Todas as origens</option>
+                    {Object.entries(sourceLabels).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Filtrar por etiqueta"
+                    className="h-10 rounded-md border bg-background px-2 text-sm"
+                    value={filter.tag}
+                    onChange={(e) => setFilter((f) => ({ ...f, tag: e.target.value }))}
+                  >
+                    <option value="">Todas as etiquetas</option>
+                    {[...new Set(leads.flatMap((l) => l.tags || []))].sort().map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Filtrar por responsável"
+                    className="h-10 rounded-md border bg-background px-2 text-sm"
+                    value={filter.assignee}
+                    onChange={(e) => setFilter((f) => ({ ...f, assignee: e.target.value }))}
+                  >
+                    <option value="">Todos os responsáveis</option>
+                    {team.map((m) => (
+                      <option key={m.user_id} value={m.user_id}>
+                        {m.display_name || m.email}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="text-sm flex gap-2 items-center">
+                    <input
+                      type="checkbox"
+                      checked={filter.mine}
+                      onChange={(e) => setFilter((f) => ({ ...f, mine: e.target.checked }))}
+                    />
+                    Só meus
+                  </label>
+                </div>
                 {!pipeline && (
                   <Button
                     disabled={!enabled}
@@ -749,6 +869,7 @@ function WorkspaceView() {
                         const l = leads.find(
                           (l) => l.id === e.dataTransfer.getData("text/plain"),
                         );
+                        if (l?.stage_id === s.id) return;
                         if (enabled && l) moveLead(l, s.id);
                       }}
                     >
@@ -759,19 +880,20 @@ function WorkspaceView() {
                         <h2 className="font-semibold text-sm break-words">
                           {s.name}
                         </h2>
-                        <span className="text-xs text-muted-foreground">
-                          {leads.filter((l) => l.stage_id === s.id).length}
+                        <span className="text-xs text-muted-foreground text-right">
+                          {shown.filter((l) => l.stage_id === s.id).length}
+                          <span className="block">
+                            {money(
+                              shown
+                                .filter((l) => l.stage_id === s.id)
+                                .reduce((sum, l) => sum + Number(l.value || 0), 0),
+                            )}
+                          </span>
                         </span>
                       </header>
                       <div className="p-2 space-y-2 min-h-24">
-                        {leads
-                          .filter(
-                            (l) =>
-                              l.stage_id === s.id &&
-                              `${l.name} ${l.phone} ${l.email}`
-                                .toLocaleLowerCase()
-                                .includes(search.toLocaleLowerCase()),
-                          )
+                        {shown
+                          .filter((l) => l.stage_id === s.id)
                           .map((l) => (
                             <article
                               key={l.id}
@@ -785,19 +907,38 @@ function WorkspaceView() {
                                 <button
                                   className="text-left text-sm font-semibold break-words min-w-0"
                                   onClick={() => setLeadDialog(l)}
-                                  disabled={!enabled}
                                 >
                                   {l.name}
                                 </button>
                                 <Menu label={`Opções do lead ${l.name}`}>
                                   <DropdownMenuItem
-                                    disabled={!enabled || busy}
+                                    disabled={busy}
                                     onSelect={() => setLeadDialog(l)}
                                   >
-                                    Editar lead
+                                    {enabled ? "Editar lead" : "Ver lead"}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    disabled={!l.phone}
+                                    onSelect={() =>
+                                      navigate(`${base}/conversas?phone=${whatsappDigits(l.phone)}`)
+                                    }
+                                  >
+                                    Abrir conversa
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
                                     disabled={!enabled || busy}
+                                    onSelect={() => close(l, "won")}
+                                  >
+                                    Marcar como ganho
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    disabled={!enabled || busy}
+                                    onSelect={() => close(l, "lost")}
+                                  >
+                                    Marcar como perdido
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    disabled={!manage || busy}
                                     className="text-destructive"
                                     onSelect={() => {
                                       if (
@@ -805,12 +946,15 @@ function WorkspaceView() {
                                           `Excluir o lead “${l.name}” desta subconta?`,
                                         )
                                       )
-                                        void operation(() =>
-                                          workspaceDb
-                                            .from("agency_workspace_leads")
-                                            .delete()
-                                            .eq("id", l.id)
-                                            .eq("workspace_id", workspaceId),
+                                        void operation(async () =>
+                                          requireRows(
+                                            await workspaceDb
+                                              .from("agency_workspace_leads")
+                                              .delete()
+                                              .eq("id", l.id)
+                                              .eq("workspace_id", workspaceId)
+                                              .select("id"),
+                                          ),
                                         );
                                     }}
                                   >
@@ -824,19 +968,28 @@ function WorkspaceView() {
                                 </p>
                               )}
                               <p className="text-sm">{money(l.value)}</p>
-                              <p className="text-xs text-muted-foreground">
-                                Origem:{" "}
-                                {(
-                                  {
-                                    form: "Formulário",
-                                    appointment: "Agendamento",
-                                    whatsapp: "WhatsApp",
-                                    manual: "Manual",
-                                    meta: "Meta Ads",
-                                    import: "Importação",
-                                  } as Record<string, string>
-                                )[l.source_type || "manual"] || l.source_type}
+                              <p className="text-xs text-muted-foreground flex flex-wrap gap-x-2 items-center">
+                                <span>{sourceLabels[l.source_type || "manual"] || l.source_type}</span>
+                                {l.updated_at && <span>· {relativeTime(l.updated_at)}</span>}
+                                {l.assignee_user_id && (
+                                  <span
+                                    className="ml-auto rounded-full bg-primary/15 text-foreground px-1.5 py-0.5 text-[10px] font-semibold"
+                                    title={team.find((m) => m.user_id === l.assignee_user_id)?.display_name || "Responsável"}
+                                  >
+                                    {initials(
+                                      team.find((m) => m.user_id === l.assignee_user_id)?.display_name ||
+                                        team.find((m) => m.user_id === l.assignee_user_id)?.email ||
+                                        "?",
+                                    )}
+                                  </span>
+                                )}
                               </p>
+                              {stages.find((x) => x.id === l.stage_id)?.kind === "lost" &&
+                                !!l.attributes?.lost_reason && (
+                                  <p className="text-xs text-destructive break-words">
+                                    Motivo: {String(l.attributes.lost_reason)}
+                                  </p>
+                                )}
                               {!!l.tags?.length && (
                                 <div className="flex flex-wrap gap-1">
                                   {l.tags.map((t) => (
@@ -899,8 +1052,17 @@ function WorkspaceView() {
                 key={leadDialog === "new" ? "new" : leadDialog.id}
                 workspace={workspaceId}
                 pipeline={pipeline.id}
-                stages={stages}
+                pipelines={data?.pipelines || []}
+                stages={data?.stages || []}
                 lead={leadDialog === "new" ? undefined : leadDialog}
+                leads={data?.leads || []}
+                members={team}
+                readOnly={!crmWrite}
+                base={base}
+                onOpenLead={(l) => {
+                  setPipelineId(l.pipeline_id);
+                  setLeadDialog(l);
+                }}
                 onClose={() => setLeadDialog(null)}
                 onSaved={refresh}
               />

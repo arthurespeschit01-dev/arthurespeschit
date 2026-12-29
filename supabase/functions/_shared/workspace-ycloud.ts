@@ -82,7 +82,7 @@ export function ycloudEvents(payload: any, c: any) {
   const business = String(inbound ? m.to : m.from).replace(/\D/g, "");
   const phone = String(inbound ? m.from : m.to).replace(/\D/g, "");
   const id = String(m.wamid || m.id || "");
-  if (business !== c.instance_id || !/^[0-9]{10,15}$/.test(phone) || !id || id.length > 500) return [];
+  if (!sameBrPhone(business, String(c.instance_id || "")) || !/^[0-9]{10,15}$/.test(phone) || !id || id.length > 500) return [];
   const stamp = Date.parse(m.sendTime || m.createTime || payload.createTime || "");
   const type = String(m.type || ""), content = m[type] || {};
   const ref = m.referral;
@@ -93,7 +93,8 @@ export function ycloudEvents(payload: any, c: any) {
     direction: inbound ? "entrada" : "saida",
     isGroup: false,
     kind: ({ image: "imagem", audio: "audio", video: "video", document: "documento" } as Record<string, string>)[type] || "texto",
-    contactName: (inbound && m.customerProfile?.name) || phone,
+    // eco (saída) não traz o nome do contato: vazio para não trocar o nome salvo pelo número
+    contactName: inbound ? String(m.customerProfile?.name || "") : "",
     createdAt: new Date(Number.isFinite(stamp) && stamp <= Date.now() + 300000 ? stamp : Date.now()).toISOString(),
     attribution: ref
       ? {

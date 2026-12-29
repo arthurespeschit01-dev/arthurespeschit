@@ -192,13 +192,21 @@ async function work(workspace: string) {
   if (!c?.enabled) return;
   const state = await account(c);
   if (!state.connected) return;
+  await sendOutbox(workspace, { ...c, active_account_id: state.account_id });
+  await checked(
+    db.rpc("agency_workspace_process_due", { p_workspace: workspace }),
+  );
+}
+// Envia só a fila de mensagens (sem IA, agenda ou automações).
+async function sendOutbox(workspace: string, c: any) {
   for (let i = 0; i < 5; i++) {
     const m = await checked(
       db.rpc("agency_workspace_claim_message", { p_workspace: workspace }),
     );
     if (!m) break;
     let status = "uncertain",
-      id: string | null = null;
+      id: string | null = null,
+      reason = "";
     try {
       if (m.run_id) await assertCampaignAllowed(db, workspace, m.phone);
       const media = m.media_path
@@ -218,7 +226,10 @@ async function work(workspace: string) {
         String(result.messageId || result.id || result.key?.id || "") || null;
       status = id ? "sent" : "uncertain";
     } catch (e) {
-      if ((e as any).explicit) status = "failed";
+      if ((e as any).explicit) {
+        status = "failed";
+        reason = String((e as Error).message || "").slice(0, 300);
+      }
       /* Ambiguous failures are never resent automatically. */
     }
     await checked(
@@ -228,10 +239,14 @@ async function work(workspace: string) {
         p_provider: id,
       }),
     );
+    // Motivo real (janela de 24h, erro da YCloud) no lugar do texto genérico.
+    if (reason)
+      await db
+        .from("agency_workspace_message_outbox")
+        .update({ error: reason })
+        .eq("id", m.id)
+        .eq("status", "failed");
   }
-  await checked(
-    db.rpc("agency_workspace_process_due", { p_workspace: workspace }),
-  );
 }
 async function active(workspace: string) {
   const ok = await checked(
@@ -528,15 +543,15 @@ export async function handle(req: Request) {
         return reply({ error: "Assinatura inválida." }, 403);
       await active(c.workspace_id);
       const events = ycloudEvents(body, c);
-      if (events.length) {
-        const state = await account(c);
-        if (state.connected)
+      // Usa o número ativo salvo no banco: consultar a YCloud a cada evento perdia mensagens quando a API oscilava.
+      if (events.length && c.active_account_id)
+        try {
           for (const event of events) {
             await receiveOptOut(db, c.workspace_id, event);
             await checked(
               db.rpc("agency_workspace_ingest_message", {
                 p_workspace: c.workspace_id,
-                p_account: state.account_id,
+                p_account: c.active_account_id,
                 p_event: {
                   ...event,
                   attribution: {
@@ -547,7 +562,10 @@ export async function handle(req: Request) {
               }),
             );
           }
-      }
+        } catch {
+          // 5xx faz a YCloud reenviar o evento; o ingest ignora o que já foi gravado.
+          return reply({ error: "Falha temporária." }, 503);
+        }
       const job = work(c.workspace_id).catch(() => {});
       const runtime = (globalThis as any).EdgeRuntime;
       if (runtime?.waitUntil) runtime.waitUntil(job);
@@ -1545,7 +1563,11 @@ export async function handle(req: Request) {
           { onConflict: "workspace_id,request_id", ignoreDuplicates: true },
         ),
       );
-      await work(workspace);
+      // Só a fila de mensagens: erros de IA, agenda ou automações não podem derrubar a resposta.
+      await sendOutbox(workspace, { ...c, active_account_id: state.account_id });
+      const rest = work(workspace).catch(() => {});
+      const runtime = (globalThis as any).EdgeRuntime;
+      if (runtime?.waitUntil) runtime.waitUntil(rest);
       const outbox = await checked(
         db
           .from("agency_workspace_message_outbox")

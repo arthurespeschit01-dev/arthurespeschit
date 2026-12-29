@@ -4,7 +4,16 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { workspaceDb } from "@/lib/clientWorkspaces";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  requireRows,
+  workspaceDb,
+  workspaceError,
+  type WorkspaceLead,
+  type WorkspacePipeline,
+  type WorkspaceStage,
+} from "@/lib/clientWorkspaces";
+import { contactKey } from "@/lib/workspaceCrm";
 import { workspaceOperation, dateLabel } from "@/lib/workspaceCommercial";
 interface Message {
   id: string;
@@ -18,16 +27,33 @@ interface Message {
   kind: string;
   media_path?: string | null;
 }
+// Nome salvo igual ao telefone não é nome (eco do WhatsApp gravava o número).
+const nameOf = (m: Message) =>
+  m.contact_name && m.contact_name.replace(/\D/g, "") !== m.phone.replace(/\D/g, "")
+    ? m.contact_name
+    : "";
 export default function WorkspaceConversations({
   workspace,
   write,
+  leads = [],
+  pipelines = [],
+  stages = [],
+  crmWrite = false,
+  base = "",
 }: {
   workspace: string;
   write: boolean;
+  leads?: WorkspaceLead[];
+  pipelines?: WorkspacePipeline[];
+  stages?: WorkspaceStage[];
+  crmWrite?: boolean;
+  base?: string;
 }) {
   const { user } = useAuth();
   const client = useQueryClient();
-  const [phone, setPhone] = useState(""),
+  const [params] = useSearchParams();
+  const [phone, setPhone] = useState(() => (params.get("phone") || "").replace(/\D/g, "")),
+    [crmBusy, setCrmBusy] = useState(false),
     [search, setSearch] = useState(""),
     [text, setText] = useState(""),
     [error, setError] = useState(""),
@@ -101,16 +127,45 @@ export default function WorkspaceConversations({
     if (r.error) setError(r.error.message);
     await ai.refetch();
   };
+  // Agrupa pela chave do contato: o mesmo número com e sem o 9 é uma conversa só.
   const all = q.data || [],
     groups = new Map<string, Message>();
   all.forEach((m) => {
-    if (!groups.has(m.phone)) groups.set(m.phone, m);
+    const k = contactKey(m.phone);
+    if (!groups.has(k)) groups.set(k, m);
   });
+  const key = contactKey(phone);
   const messages = all
-    .filter((m) => m.phone === phone)
+    .filter((m) => contactKey(m.phone) === key)
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const title =
-    all.find((m) => m.phone === phone && m.contact_name)?.contact_name || phone;
+  const nameFor = (k: string) =>
+    all.map(nameOf).find((n, i) => n && contactKey(all[i].phone) === k) || "";
+  // Envia para o número que o WhatsApp usa de fato (o da última mensagem).
+  const target = groups.get(key)?.phone || phone;
+  const lead = key && !groups.get(key)?.is_group
+    ? leads.find((l) => contactKey(l.phone) === key)
+    : undefined;
+  const title = nameFor(key) || lead?.name || phone;
+  const refreshCrm = () =>
+    client.invalidateQueries({ queryKey: ["pilot-client-workspaces", user?.id] });
+  const crm = async (fn: () => Promise<{ error: unknown }>) => {
+    setCrmBusy(true);
+    setError("");
+    try {
+      const r = await fn();
+      if (r.error) throw r.error;
+      await refreshCrm();
+    } catch (e) {
+      setError(workspaceError(e));
+    } finally {
+      setCrmBusy(false);
+    }
+  };
+  const entry =
+    pipelines.find((p) => p.is_default) || pipelines[0];
+  const entryStage = stages
+    .filter((s) => s.pipeline_id === entry?.id)
+    .sort((a, b) => a.position - b.position)[0];
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap justify-between gap-3">
@@ -159,24 +214,25 @@ export default function WorkspaceConversations({
             <div className="max-h-[560px] overflow-y-auto">
               {[...groups.values()]
                 .filter((m) =>
-                  (m.contact_name || m.phone || "")
+                  `${nameFor(contactKey(m.phone))} ${m.phone}`
                     .toLowerCase()
                     .includes(search.toLowerCase()),
                 )
                 .map((m) => (
                   <button
-                    key={m.phone}
+                    key={contactKey(m.phone)}
                     onClick={() => {
                       setPhone(m.phone);
                       setText("");
                       setError("");
                       setRequest(crypto.randomUUID());
                     }}
-                    className={`w-full text-left px-4 py-3 border-b hover:bg-muted ${phone === m.phone ? "bg-primary/10" : ""}`}
+                    className={`w-full text-left px-4 py-3 border-b hover:bg-muted ${key === contactKey(m.phone) ? "bg-primary/10" : ""}`}
                   >
                     <p className="font-semibold text-sm truncate">
-                      {all.find((x) => x.phone === m.phone && x.contact_name)
-                        ?.contact_name || m.phone}
+                      {nameFor(contactKey(m.phone)) ||
+                        leads.find((l) => contactKey(l.phone) === contactKey(m.phone))?.name ||
+                        m.phone}
                       {m.is_group ? " · Grupo" : ""}
                     </p>
                     <p className="text-xs text-muted-foreground truncate mt-1">
@@ -198,7 +254,7 @@ export default function WorkspaceConversations({
           <section
             className={`flex flex-col min-w-0 ${!phone ? "hidden md:flex" : ""}`}
           >
-            <header className="p-3 border-b flex gap-3 items-center">
+            <header className="p-3 border-b flex flex-wrap gap-3 items-center">
               <Button
                 className="md:hidden"
                 size="sm"
@@ -210,6 +266,60 @@ export default function WorkspaceConversations({
               <h3 className="text-sm font-semibold break-all">
                 {title || "Selecione uma conversa"}
               </h3>
+              {phone && lead && (
+                <div className="flex items-center gap-2">
+                  <select
+                    aria-label="Etapa do lead"
+                    className="h-8 rounded-md border bg-background px-2 text-xs"
+                    value={lead.stage_id}
+                    disabled={!crmWrite || crmBusy}
+                    onChange={(e) =>
+                      void crm(async () =>
+                        requireRows(
+                          await workspaceDb
+                            .from("agency_workspace_leads")
+                            .update({ stage_id: e.target.value })
+                            .eq("id", lead.id)
+                            .eq("workspace_id", workspace)
+                            .select("id"),
+                        ),
+                      )
+                    }
+                  >
+                    {stages
+                      .filter((s) => s.pipeline_id === lead.pipeline_id)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                  </select>
+                  <Link className="text-xs text-primary underline" to={`${base}/crm?lead=${lead.id}`}>
+                    Abrir lead
+                  </Link>
+                </div>
+              )}
+              {phone && !lead && !groups.get(key)?.is_group && crmWrite && entryStage && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={crmBusy}
+                  onClick={() =>
+                    void crm(async () =>
+                      await workspaceDb.from("agency_workspace_leads").insert({
+                        workspace_id: workspace,
+                        pipeline_id: entry!.id,
+                        stage_id: entryStage.id,
+                        name: (nameFor(key) || target).slice(0, 160),
+                        phone: target,
+                        source_type: "manual",
+                      }),
+                    )
+                  }
+                >
+                  Adicionar ao CRM
+                </Button>
+              )}
               {ai.data && (
                 <div className="ml-auto flex items-center gap-2">
                   <span
@@ -267,7 +377,7 @@ export default function WorkspaceConversations({
                     {
                       workspace_id: workspace,
                       account_id: account,
-                      phone,
+                      phone: target,
                       text,
                       request_id: request,
                     },
