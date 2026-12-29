@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ycloudEvents, ycloudSignatureOk, ycloudProvider } from '../../../supabase/functions/_shared/workspace-ycloud';
+import { ycloudEvents, ycloudSignatureOk, ycloudProvider, sameBrPhone } from '../../../supabase/functions/_shared/workspace-ycloud';
 
 // jsdom não tem AbortSignal.timeout
 if (!('timeout' in AbortSignal)) (AbortSignal as unknown as { timeout: () => AbortSignal }).timeout = () => new AbortController().signal;
@@ -20,6 +20,11 @@ async function assinar(t: number, raw: string, secret: string) {
 }
 
 describe('YCloud', () => {
+  it('reconhece celular com ou sem o 9', () => {
+    expect(sameBrPhone('553171789803', '5531971789803')).toBe(true);
+    expect(sameBrPhone('5531971789803', '5531971789803')).toBe(true);
+    expect(sameBrPhone('553171789803', '5531971789804')).toBe(false);
+  });
   it('converte mensagem recebida com origem do anúncio', () => {
     const [e] = ycloudEvents(evento, c);
     expect(e).toMatchObject({ providerId: 'wamid.1', phone: '5531988887777', body: 'Oi, vi o anúncio', direction: 'entrada', contactName: 'Maria' });

@@ -56,7 +56,7 @@ import {
   syncGoogle,
 } from "../_shared/workspace-google.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.103.2";
-import { ycloudProvider, ycloudEvents, ycloudSignatureOk, ycloudConnect } from "../_shared/workspace-ycloud.ts";
+import { ycloudProvider, ycloudEvents, ycloudSignatureOk, ycloudConnect, ycloudNumber } from "../_shared/workspace-ycloud.ts";
 import {
   formAnswers,
   publicContact,
@@ -1401,12 +1401,18 @@ export async function handle(req: Request) {
     if (body.action === "save_ycloud") {
       await active(workspace);
       const current = await connection(workspace);
-      if (current?.enabled && current.transport !== "ycloud")
+      // QR Code (W-API) saiu da tela: uma conexão antiga dele pode ser trocada pela YCloud.
+      if (current?.enabled && current.transport === "cloud")
         throw Error("Desconecte a conexão atual antes de trocar para a YCloud.");
-      const phone = String(body.phone || "").replace(/\D/g, "");
+      let phone = String(body.phone || "").replace(/\D/g, "");
       const key = typeof body.api_key === "string" ? body.api_key.trim() : "";
       if (!/^[0-9]{10,15}$/.test(phone) || !key || key.length > 500)
         throw Error("Informe o número com DDI e DDD e a chave da API da YCloud.");
+      // usa o número exatamente como a YCloud registrou (com ou sem o 9)
+      const registered = await ycloudNumber(key, phone);
+      if (!registered)
+        throw Error("Esse número não está na sua conta YCloud. Conecte o número no painel da YCloud primeiro.");
+      phone = String(registered.phoneNumber || phone).replace(/\D/g, "");
       const saved = await checked(
         db.rpc("agency_workspace_ycloud_save", {
           p_workspace: workspace,
