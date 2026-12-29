@@ -37,6 +37,10 @@ describe('YCloud', () => {
     expect(calls).toContain('DELETE webhookEndpoints/a');
     expect(calls).not.toContain('DELETE webhookEndpoints/b');
   });
+  it('mensagem enviada pelo celular entra como saída', () => {
+    const ev = ycloudEvents({ type: 'whatsapp.smb.message.echoes', whatsappMessage: { wamid: 'w1', from: '+553171789803', to: '+5531993965128', type: 'text', text: { body: 'oi, tudo bem?' } } }, { instance_id: '553171789803' });
+    expect(ev).toMatchObject([{ direction: 'saida', phone: '5531993965128', body: 'oi, tudo bem?' }]);
+  });
   it('acha o número digitado sem o 55 e com o 9', async () => {
     const req = (async () => new Response(JSON.stringify({ items: [{ phoneNumber: '+553171789803' }] }))) as typeof fetch;
     expect(await ycloudNumber('k', '(31) 97178-9803', req)).toMatchObject({ phoneNumber: '+553171789803' });

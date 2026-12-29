@@ -75,7 +75,8 @@ export async function ycloudSignatureOk(raw: string, header: string, secret: str
 // Converte o evento da YCloud no mesmo formato que a W-API e a API oficial entregam ao ingest.
 export function ycloudEvents(payload: any, c: any) {
   const inbound = payload?.type === "whatsapp.inbound_message.received";
-  const echo = payload?.type === "whatsapp.echo_message.created";
+  // smb.message.echoes = mensagem enviada pelo app WhatsApp Business no celular (coexistência)
+  const echo = payload?.type === "whatsapp.echo_message.created" || payload?.type === "whatsapp.smb.message.echoes";
   const m = inbound ? payload.whatsappInboundMessage : echo ? payload.whatsappMessage || payload.whatsappEchoMessage : null;
   if (!m) return [];
   const business = String(inbound ? m.to : m.from).replace(/\D/g, "");
@@ -115,7 +116,7 @@ export async function ycloudConnect(key: string, phone: string, webhookUrl: stri
     if (h.url === webhookUrl && h.id) await ycloud(key, `webhookEndpoints/${h.id}`, "DELETE", undefined, request).catch(() => null);
   const hook = await ycloud(key, "webhookEndpoints", "POST", {
     url: webhookUrl,
-    enabledEvents: ["whatsapp.inbound_message.received", "whatsapp.echo_message.created"],
+    enabledEvents: ["whatsapp.inbound_message.received", "whatsapp.echo_message.created", "whatsapp.smb.message.echoes"],
     description: "Central do Gestor",
   }, request);
   if (!hook?.secret) throw Error("A YCloud não devolveu o segredo do webhook.");
