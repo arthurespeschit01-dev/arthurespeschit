@@ -125,10 +125,12 @@ export async function agentReply(
       }),
     },
   );
-  if (!response.ok)
+  if (!response.ok) {
+    const detail = await response.text().then((t) => { try { return JSON.parse(t)?.error?.message || t; } catch { return t; } }).catch(() => "");
     throw Error(
-      `A IA não respondeu (${response.status}). Confira a chave, os créditos e o modelo no AI Gateway.`,
+      `A IA não respondeu (${response.status}). Confira a chave, os créditos e o modelo no AI Gateway.${detail ? " Motivo: " + String(detail).slice(0, 200) : ""}`,
     );
+  }
   const data = await response.json();
   let r: AgentResult;
   try {
