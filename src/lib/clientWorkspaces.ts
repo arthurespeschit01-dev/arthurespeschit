@@ -102,7 +102,8 @@ export async function workspaceData(id: string) {
       .from("agency_workspace_leads")
       .select("*")
       .eq("workspace_id", id)
-      .order("created_at", { ascending: false }),
+      // quem mandou mensagem por último aparece primeiro
+      .order("updated_at", { ascending: false }),
   ]);
   for (const r of results) if (r.error) throw r.error;
   return {
