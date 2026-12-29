@@ -24,6 +24,7 @@
     "test:mcp": "MCP_TEST=1 MCP_BROWSER=1 node tests/agency-account-db.mjs"
   },
   "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "@lovable.dev/cloud-auth-js": "^1.1.2",
     "@radix-ui/react-accordion": "^1.2.11",
     "@radix-ui/react-alert-dialog": "^1.1.14",

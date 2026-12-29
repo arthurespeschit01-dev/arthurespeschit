@@ -1,5 +1,6 @@
 import WorkspaceMessageAsset from "./WorkspaceMessageAsset";
 import AudioRecorder from "@/components/AudioRecorder";
+import { needsMp3, toMp3 } from "@/lib/audioMp3";
 import { useAuth } from "@/contexts/AuthContext";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -37,6 +38,8 @@ interface Message {
   created_at: string;
   kind: string;
   media_path?: string | null;
+  delivery_status?: string | null;
+  delivery_error?: string | null;
 }
 // Nome salvo igual ao telefone não é nome (eco do WhatsApp gravava o número).
 const nameOf = (m: Message) =>
@@ -390,7 +393,15 @@ export default function WorkspaceConversations({
                   )}
                   <p className="text-[10px] opacity-80 mt-1">
                     {dateLabel(m.created_at)}
+                    {m.direction === "saida" && m.delivery_status && (
+                      <span className="ml-1" title={m.delivery_error || m.delivery_status}>
+                        {{ sent: "✓", delivered: "✓✓", read: "✓✓ lida", failed: "⚠ não entregue" }[m.delivery_status] || ""}
+                      </span>
+                    )}
                   </p>
+                  {m.delivery_status === "failed" && m.delivery_error && (
+                    <p className="text-[11px] mt-1 font-medium">{m.delivery_error}</p>
+                  )}
                 </article>
               ))}
             </div>
@@ -404,14 +415,15 @@ export default function WorkspaceConversations({
                   void (async () => {
                     let media_path: string | undefined;
                     if (file) {
+                      const file2 = needsMp3(file.type) ? await toMp3(file) : file;
                       const up = await workspaceOperation<{ path: string; token: string }>(
                         "asset_upload",
-                        { workspace_id: workspace, name: file.name, size: file.size },
+                        { workspace_id: workspace, name: file2.name, size: file2.size },
                       );
                       const r = await workspaceDb.storage
                         .from("workspace-automation-assets")
-                        .uploadToSignedUrl(up.path, up.token, file, {
-                          contentType: file.type || "application/octet-stream",
+                        .uploadToSignedUrl(up.path, up.token, file2, {
+                          contentType: file2.type || "application/octet-stream",
                         });
                       if (r.error) throw r.error;
                       media_path = up.path;
