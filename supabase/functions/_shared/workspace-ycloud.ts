@@ -109,6 +109,10 @@ export function ycloudEvents(payload: any, c: any) {
 export async function ycloudConnect(key: string, phone: string, webhookUrl: string, request: typeof fetch = fetch) {
   const n = await ycloudNumber(key, phone, request);
   if (!n) throw Object.assign(Error("Esse número não está na sua conta YCloud. Conecte o número no painel da YCloud primeiro."), { explicit: true });
+  // Apaga webhooks antigos da Central com a mesma URL: cada tentativa de salvar criava um novo.
+  const old = await ycloud(key, "webhookEndpoints?limit=100&page=1", "GET", undefined, request).catch(() => ({}));
+  for (const h of ((old as any).items || []) as any[])
+    if (h.url === webhookUrl && h.id) await ycloud(key, `webhookEndpoints/${h.id}`, "DELETE", undefined, request).catch(() => null);
   const hook = await ycloud(key, "webhookEndpoints", "POST", {
     url: webhookUrl,
     enabledEvents: ["whatsapp.inbound_message.received", "whatsapp.echo_message.created"],

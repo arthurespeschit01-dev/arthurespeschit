@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ycloudEvents, ycloudSignatureOk, ycloudProvider, sameBrPhone, ycloudNumber } from '../../../supabase/functions/_shared/workspace-ycloud';
+import { ycloudEvents, ycloudSignatureOk, ycloudProvider, sameBrPhone, ycloudNumber, ycloudConnect } from '../../../supabase/functions/_shared/workspace-ycloud';
 
 // jsdom não tem AbortSignal.timeout
 if (!('timeout' in AbortSignal)) (AbortSignal as unknown as { timeout: () => AbortSignal }).timeout = () => new AbortController().signal;
@@ -24,6 +24,18 @@ describe('YCloud', () => {
     expect(sameBrPhone('553171789803', '5531971789803')).toBe(true);
     expect(sameBrPhone('5531971789803', '5531971789803')).toBe(true);
     expect(sameBrPhone('553171789803', '5531971789804')).toBe(false);
+  });
+  it('apaga o webhook antigo da mesma URL antes de criar outro', async () => {
+    const calls: string[] = [];
+    const req = (async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method} ${String(url).split('/v2/')[1]}`);
+      if (String(url).includes('phoneNumbers')) return new Response(JSON.stringify({ items: [{ phoneNumber: '+553171789803', wabaId: 'W' }] }));
+      if (init?.method === 'GET') return new Response(JSON.stringify({ items: [{ id: 'a', url: 'https://x/h' }, { id: 'b', url: 'https://outro' }] }));
+      return new Response(JSON.stringify({ secret: 's' }));
+    }) as unknown as typeof fetch;
+    expect(await ycloudConnect('k', '553171789803', 'https://x/h', req)).toMatchObject({ wabaId: 'W', secret: 's' });
+    expect(calls).toContain('DELETE webhookEndpoints/a');
+    expect(calls).not.toContain('DELETE webhookEndpoints/b');
   });
   it('acha o número digitado sem o 55 e com o 9', async () => {
     const req = (async () => new Response(JSON.stringify({ items: [{ phoneNumber: '+553171789803' }] }))) as typeof fetch;
