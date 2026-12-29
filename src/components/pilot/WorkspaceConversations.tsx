@@ -14,7 +14,17 @@ import {
   type WorkspacePipeline,
   type WorkspaceStage,
 } from "@/lib/clientWorkspaces";
-import { contactKey } from "@/lib/workspaceCrm";
+import { contactKey, initials } from "@/lib/workspaceCrm";
+// Avatar com as iniciais (a API oficial do WhatsApp não entrega foto de perfil), cor fixa por contato.
+const COLORS = ["bg-violet-600", "bg-sky-600", "bg-emerald-600", "bg-amber-600", "bg-rose-600", "bg-indigo-600", "bg-teal-600", "bg-fuchsia-600"];
+function Avatar({ name, seed, size = "h-10 w-10 text-sm" }: { name: string; seed: string; size?: string }) {
+  const color = COLORS[[...seed].reduce((n, ch) => n + ch.charCodeAt(0), 0) % COLORS.length];
+  return (
+    <span aria-hidden className={`${size} ${color} shrink-0 rounded-full text-white font-semibold flex items-center justify-center`}>
+      {/^[0-9+]/.test(name) ? "#" : initials(name) || "#"}
+    </span>
+  );
+}
 import { workspaceOperation, dateLabel } from "@/lib/workspaceCommercial";
 interface Message {
   id: string;
@@ -230,21 +240,34 @@ export default function WorkspaceConversations({
                       setError("");
                       setRequest(crypto.randomUUID());
                     }}
-                    className={`w-full text-left px-4 py-3 border-b hover:bg-muted ${key === contactKey(m.phone) ? "bg-primary/10" : ""}`}
+                    className={`w-full text-left px-3 py-3 border-b hover:bg-muted flex gap-3 items-center ${key === contactKey(m.phone) ? "bg-primary/10" : ""}`}
                   >
-                    <p className="font-semibold text-sm truncate">
-                      {nameFor(contactKey(m.phone)) ||
+                    {(() => {
+                      const name =
+                        nameFor(contactKey(m.phone)) ||
                         leads.find((l) => contactKey(l.phone) === contactKey(m.phone))?.name ||
-                        m.phone}
-                      {m.is_group ? " · Grupo" : ""}
-                    </p>
-                    <p className="text-xs text-muted-foreground truncate mt-1">
-                      {m.direction === "saida" ? "Você: " : ""}
-                      {m.body}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground mt-1">
-                      {dateLabel(m.created_at)}
-                    </p>
+                        m.phone;
+                      return (
+                        <>
+                          <Avatar name={name} seed={contactKey(m.phone)} />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-baseline gap-2">
+                              <span className="font-semibold text-sm truncate flex-1">
+                                {name}
+                                {m.is_group ? " · Grupo" : ""}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground shrink-0">
+                                {dateLabel(m.created_at)}
+                              </span>
+                            </span>
+                            <span className="block text-xs text-muted-foreground truncate mt-0.5">
+                              {m.direction === "saida" ? "Você: " : ""}
+                              {m.body === "[anexo]" ? "📎 Anexo" : m.body === "[audio]" ? "🎙 Áudio" : m.body === "[image]" || m.body === "[imagem]" ? "📷 Imagem" : m.body}
+                            </span>
+                          </span>
+                        </>
+                      );
+                    })()}
                   </button>
                 ))}
               {!groups.size && (
@@ -266,6 +289,7 @@ export default function WorkspaceConversations({
               >
                 Voltar
               </Button>
+              {phone && title && <Avatar name={title} seed={key || phone} size="h-8 w-8 text-xs" />}
               <h3 className="text-sm font-semibold break-all">
                 {title || "Selecione uma conversa"}
               </h3>
