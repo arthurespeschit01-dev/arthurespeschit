@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ycloudEvents, ycloudSignatureOk, ycloudProvider, sameBrPhone } from '../../../supabase/functions/_shared/workspace-ycloud';
+import { ycloudEvents, ycloudSignatureOk, ycloudProvider, sameBrPhone, ycloudNumber } from '../../../supabase/functions/_shared/workspace-ycloud';
 
 // jsdom não tem AbortSignal.timeout
 if (!('timeout' in AbortSignal)) (AbortSignal as unknown as { timeout: () => AbortSignal }).timeout = () => new AbortController().signal;
@@ -24,6 +24,10 @@ describe('YCloud', () => {
     expect(sameBrPhone('553171789803', '5531971789803')).toBe(true);
     expect(sameBrPhone('5531971789803', '5531971789803')).toBe(true);
     expect(sameBrPhone('553171789803', '5531971789804')).toBe(false);
+  });
+  it('acha o número digitado sem o 55 e com o 9', async () => {
+    const req = (async () => new Response(JSON.stringify({ items: [{ phoneNumber: '+553171789803' }] }))) as typeof fetch;
+    expect(await ycloudNumber('k', '(31) 97178-9803', req)).toMatchObject({ phoneNumber: '+553171789803' });
   });
   it('converte mensagem recebida com origem do anúncio', () => {
     const [e] = ycloudEvents(evento, c);

@@ -56,7 +56,7 @@ import {
   syncGoogle,
 } from "../_shared/workspace-google.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.103.2";
-import { ycloudProvider, ycloudEvents, ycloudSignatureOk, ycloudConnect, ycloudNumber } from "../_shared/workspace-ycloud.ts";
+import { ycloudProvider, ycloudEvents, ycloudSignatureOk, ycloudConnect, ycloudNumber, ycloudNumberEnds } from "../_shared/workspace-ycloud.ts";
 import {
   formAnswers,
   publicContact,
@@ -1410,8 +1410,12 @@ export async function handle(req: Request) {
         throw Error("Informe o número com DDI e DDD e a chave da API da YCloud.");
       // usa o número exatamente como a YCloud registrou (com ou sem o 9)
       const registered = await ycloudNumber(key, phone);
-      if (!registered)
-        throw Error("Esse número não está na sua conta YCloud. Conecte o número no painel da YCloud primeiro.");
+      if (!registered) {
+        const ends = await ycloudNumberEnds(key);
+        throw Error(ends.length
+          ? `Esse número não está na sua conta YCloud. A chave enxerga só números com final ${ends.join(", ")}.`
+          : "A chave da YCloud não enxerga nenhum número. Confira se copiou a chave da mesma conta onde o número está conectado.");
+      }
       phone = String(registered.phoneNumber || phone).replace(/\D/g, "");
       const saved = await checked(
         db.rpc("agency_workspace_ycloud_save", {

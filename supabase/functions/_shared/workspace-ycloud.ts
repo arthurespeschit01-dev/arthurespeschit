@@ -2,6 +2,7 @@
 // (cadastro incorporado deles); a Central só guarda a chave da API e o número.
 // Conexão: instance_id = número só com dígitos, token = chave da API, waba_id, ycloud_secret = segredo do webhook.
 import { cloudMessage, cloudWithinWindow } from "./workspace-cloud.ts";
+import { whatsappPhone } from "./agency-whatsapp.ts";
 
 const API = "https://api.ycloud.com/v2/";
 const ONLINE = ["CONNECTED", "FLAGGED", "WARNED", "RATE_LIMITED"];
@@ -25,7 +26,7 @@ export const sameBrPhone = (a: string, b: string) => {
   return a === b || strip(a) === strip(b);
 };
 export async function ycloudNumber(key: string, phone: string, request: typeof fetch = fetch) {
-  const digits = String(phone || "").replace(/\D/g, "");
+  const digits = whatsappPhone(phone); // aceita sem o 55
   for (let page = 1; page <= 5; page++) {
     const data = await ycloud(key, `whatsapp/phoneNumbers?limit=100&page=${page}`, "GET", undefined, request);
     const items: any[] = data.items || [];
@@ -34,6 +35,11 @@ export async function ycloudNumber(key: string, phone: string, request: typeof f
     if (items.length < 100) break;
   }
   return null;
+}
+// Finais dos números que a chave enxerga, para a mensagem de erro.
+export async function ycloudNumberEnds(key: string, request: typeof fetch = fetch) {
+  const data = await ycloud(key, "whatsapp/phoneNumbers?limit=100&page=1", "GET", undefined, request);
+  return ((data.items || []) as any[]).map((n) => String(n.phoneNumber || "").slice(-4));
 }
 
 // Mesmo contrato do provider() da W-API: "instance/fetch-instance" e os envios "message/send-*".
