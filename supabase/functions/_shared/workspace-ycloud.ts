@@ -19,12 +19,17 @@ async function ycloud(key: string, path: string, method = "GET", body?: unknown,
   return data;
 }
 
+// Celular do Brasil pode vir com ou sem o 9 extra (WhatsApp guarda números antigos sem ele).
+export const sameBrPhone = (a: string, b: string) => {
+  const strip = (d: string) => (d.length === 13 && d.startsWith("55") && d[4] === "9" ? d.slice(0, 4) + d.slice(5) : d);
+  return a === b || strip(a) === strip(b);
+};
 export async function ycloudNumber(key: string, phone: string, request: typeof fetch = fetch) {
   const digits = String(phone || "").replace(/\D/g, "");
   for (let page = 1; page <= 5; page++) {
     const data = await ycloud(key, `whatsapp/phoneNumbers?limit=100&page=${page}`, "GET", undefined, request);
     const items: any[] = data.items || [];
-    const found = items.find((n) => String(n.phoneNumber || "").replace(/\D/g, "") === digits);
+    const found = items.find((n) => sameBrPhone(String(n.phoneNumber || "").replace(/\D/g, ""), digits));
     if (found) return found;
     if (items.length < 100) break;
   }
