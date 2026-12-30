@@ -761,7 +761,7 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
                   {!leads.length && (
                     <p className="text-sm text-muted-foreground">
                       Os indicadores serão atualizados quando você cadastrar e
-                      movimentar leads nesta subconta.
+                      movimentar leads neste CRM.
                     </p>
                   )}
                 </section>
@@ -800,7 +800,7 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
                 />
                 <div className="flex flex-wrap gap-2 items-center">
                   <Input
-                    aria-label="Buscar leads na subconta"
+                    aria-label="Buscar leads"
                     placeholder="Buscar por nome, telefone ou e-mail…"
                     className="max-w-sm"
                     value={search}
