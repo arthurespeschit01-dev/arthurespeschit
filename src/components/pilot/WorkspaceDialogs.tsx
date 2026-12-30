@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { ArrowUp, ArrowDown, Plus, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import LeadTimeline from "./LeadTimeline";
 import { contactKey, whatsappDigits } from "@/lib/workspaceCrm";
 import { dateLabel, type TeamMember } from "@/lib/workspaceCommercial";
 import {
@@ -249,64 +249,12 @@ export function LeadDialog({
     }),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [duplicate, setDuplicate] = useState<WorkspaceLead | null>(null),
-    [task, setTask] = useState({ title: "", due: "", assignee: "" });
+    [duplicate, setDuplicate] = useState<WorkspaceLead | null>(null);
   const pipelineStages = stages.filter((s) => s.pipeline_id === form.pipeline_id);
   const memberName = (id: unknown) =>
     members.find((m) => m.user_id === id)?.display_name ||
     members.find((m) => m.user_id === id)?.email ||
     (id ? "Membro" : "Sem responsável");
-  const messages = useQuery({
-    queryKey: ["workspace-lead-messages", workspace, lead?.id],
-    enabled: !!lead,
-    queryFn: async () => {
-      const phone = whatsappDigits(lead!.phone);
-      const r = await workspaceDb
-        .from("agency_workspace_messages")
-        .select("id,direction,body,created_at")
-        .eq("workspace_id", workspace)
-        .or(`lead_id.eq.${lead!.id}${/^[0-9]{10,15}$/.test(phone) ? `,phone.eq.${phone}` : ""}`)
-        .order("created_at", { ascending: false })
-        .limit(20);
-      if (r.error) throw r.error;
-      return (r.data as { id: string; direction: string; body: string; created_at: string }[]).reverse();
-    },
-  });
-  const tasks = useQuery({
-    queryKey: ["workspace-lead-tasks", workspace, lead?.id],
-    enabled: !!lead,
-    queryFn: async () => {
-      const r = await workspaceDb
-        .from("agency_workspace_tasks")
-        .select("id,title,due_at,completed,assignee_user_id")
-        .eq("workspace_id", workspace)
-        .eq("lead_id", lead!.id)
-        .order("created_at", { ascending: false });
-      if (r.error) throw r.error;
-      return r.data as LeadTask[];
-    },
-  });
-  const history = useQuery({
-    queryKey: ["workspace-lead-history", workspace, lead?.id],
-    enabled: !!lead,
-    queryFn: async () => {
-      const r = await workspaceDb
-        .from("agency_workspace_crm_history")
-        .select("id,actor_id,before_data,after_data,created_at")
-        .eq("workspace_id", workspace)
-        .eq("lead_id", lead!.id)
-        .order("created_at", { ascending: false })
-        .limit(50);
-      if (r.error) throw r.error;
-      return r.data as {
-        id: string;
-        actor_id: string | null;
-        before_data: Record<string, unknown>;
-        after_data: Record<string, unknown>;
-        created_at: string;
-      }[];
-    },
-  });
   const describe = (key: string, v: unknown) =>
     key === "stage_id"
       ? stages.find((s) => s.id === v)?.name || "—"
@@ -346,7 +294,7 @@ export function LeadDialog({
   const lostReason = String(lead?.attributes?.lost_reason || "");
   return (
     <Dialog open onOpenChange={(v) => !v && !busy && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
+      <DialogContent className={`${lead ? "max-w-6xl" : "max-w-2xl"} max-h-[92dvh] overflow-y-auto`}>
         <DialogHeader>
           <DialogTitle>
             {lead ? lead.name : "Novo lead"}
@@ -410,16 +358,8 @@ export function LeadDialog({
             {error}
           </p>
         )}
-        <Tabs defaultValue="dados">
-          {lead && (
-            <TabsList>
-              <TabsTrigger value="dados">Dados</TabsTrigger>
-              <TabsTrigger value="conversa">Conversa</TabsTrigger>
-              <TabsTrigger value="tarefas">Tarefas</TabsTrigger>
-              <TabsTrigger value="historico">Histórico</TabsTrigger>
-            </TabsList>
-          )}
-          <TabsContent value="dados">
+        <div className={lead ? "grid md:grid-cols-[minmax(0,380px)_minmax(0,1fr)] gap-4" : ""}>
+          <div className="min-w-0">
             <form
               className="space-y-4"
               onSubmit={async (e) => {
@@ -605,145 +545,21 @@ export function LeadDialog({
                 </Button>
               )}
             </form>
-          </TabsContent>
+          </div>
           {lead && (
-            <>
-              <TabsContent value="conversa" className="space-y-2">
-                {messages.isPending && <p role="status">Carregando…</p>}
-                {messages.error && <p role="alert">{workspaceError(messages.error)}</p>}
-                <div className="max-h-80 overflow-y-auto space-y-2 bg-muted/20 rounded-lg p-3">
-                  {messages.data?.map((m) => (
-                    <p
-                      key={m.id}
-                      className={`max-w-[85%] w-fit rounded-lg p-2 text-sm whitespace-pre-wrap break-words ${m.direction === "saida" ? "ml-auto bg-primary text-primary-foreground" : "bg-card border"}`}
-                    >
-                      {m.body}
-                      <span className="block text-[10px] opacity-80">{dateLabel(m.created_at)}</span>
-                    </p>
-                  ))}
-                  {messages.data?.length === 0 && (
-                    <p className="text-sm text-muted-foreground">Nenhuma mensagem com este contato.</p>
-                  )}
-                </div>
-                {conversation && (
-                  <Button size="sm" variant="outline" onClick={() => navigate(conversation)}>
-                    Responder na conversa
-                  </Button>
-                )}
-              </TabsContent>
-              <TabsContent value="tarefas" className="space-y-3">
-                {tasks.data?.map((t) => (
-                  <label key={t.id} className="flex gap-3 items-start text-sm border-b pb-2">
-                    <input
-                      type="checkbox"
-                      className="mt-1"
-                      disabled={readOnly || busy}
-                      checked={t.completed}
-                      onChange={(e) =>
-                        void act(async () => {
-                          const r = requireRows(
-                            await workspaceDb
-                              .from("agency_workspace_tasks")
-                              .update({ completed: e.target.checked })
-                              .eq("workspace_id", workspace)
-                              .eq("id", t.id)
-                              .select("id"),
-                          );
-                          if (r.error) throw r.error;
-                          await tasks.refetch();
-                        })
-                      }
-                    />
-                    <span className={t.completed ? "line-through text-muted-foreground" : ""}>
-                      {t.title}
-                      <span className="block text-xs text-muted-foreground">
-                        {t.due_at ? `Prazo: ${dateLabel(t.due_at)} · ` : ""}
-                        {memberName(t.assignee_user_id)}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-                {tasks.data?.length === 0 && (
-                  <p className="text-sm text-muted-foreground">Nenhuma tarefa deste lead.</p>
-                )}
-                {!readOnly && (
-                  <form
-                    className="grid sm:grid-cols-[1fr_auto_auto_auto] gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void act(async () => {
-                        const r = await workspaceDb.from("agency_workspace_tasks").insert({
-                          workspace_id: workspace,
-                          lead_id: lead.id,
-                          title: task.title.trim(),
-                          due_at: task.due ? new Date(task.due).toISOString() : null,
-                          assignee_user_id: task.assignee || null,
-                        });
-                        if (r.error) throw r.error;
-                        setTask({ title: "", due: "", assignee: "" });
-                        await tasks.refetch();
-                      });
-                    }}
-                  >
-                    <Input
-                      aria-label="Título da tarefa"
-                      placeholder="Nova tarefa"
-                      maxLength={200}
-                      value={task.title}
-                      onChange={(e) => setTask((t) => ({ ...t, title: e.target.value }))}
-                    />
-                    <Input
-                      aria-label="Prazo da tarefa"
-                      type="datetime-local"
-                      value={task.due}
-                      onChange={(e) => setTask((t) => ({ ...t, due: e.target.value }))}
-                    />
-                    <select
-                      aria-label="Responsável pela tarefa"
-                      className="h-10 rounded-md border bg-background px-2 text-sm"
-                      value={task.assignee}
-                      onChange={(e) => setTask((t) => ({ ...t, assignee: e.target.value }))}
-                    >
-                      <option value="">Sem responsável</option>
-                      {members.map((m) => (
-                        <option key={m.user_id} value={m.user_id}>
-                          {m.display_name || m.email}
-                        </option>
-                      ))}
-                    </select>
-                    <Button type="submit" disabled={busy || !task.title.trim()}>
-                      Criar
-                    </Button>
-                  </form>
-                )}
-              </TabsContent>
-              <TabsContent value="historico" className="space-y-3">
-                {history.error && <p role="alert">{workspaceError(history.error)}</p>}
-                {history.data?.map((h) => (
-                  <div key={h.id} className="border-b pb-2 text-sm">
-                    <p className="text-xs text-muted-foreground">
-                      {dateLabel(h.created_at)} · {h.actor_id ? memberName(h.actor_id) : "Sistema"}
-                    </p>
-                    {Object.keys(historyFields)
-                      .filter(
-                        (k) =>
-                          JSON.stringify(h.before_data[k]) !== JSON.stringify(h.after_data[k]),
-                      )
-                      .map((k) => (
-                        <p key={k} className="break-words">
-                          <strong>{historyFields[k]}:</strong> {describe(k, h.before_data[k])} →{" "}
-                          {describe(k, h.after_data[k])}
-                        </p>
-                      ))}
-                  </div>
-                ))}
-                {history.data?.length === 0 && (
-                  <p className="text-sm text-muted-foreground">Nenhuma alteração registrada.</p>
-                )}
-              </TabsContent>
-            </>
+            <LeadTimeline
+              workspace={workspace}
+              lead={lead}
+              members={members}
+              readOnly={readOnly}
+              describeChange={(before, after) =>
+                Object.keys(historyFields)
+                  .filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]))
+                  .map((k) => `${historyFields[k]}: ${describe(k, before[k])} → ${describe(k, after[k])}`)
+              }
+            />
           )}
-        </Tabs>
+        </div>
       </DialogContent>
     </Dialog>
   );

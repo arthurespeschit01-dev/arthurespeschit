@@ -49,7 +49,7 @@ export default function AgencyWorkspaceSettings({
             </Link>
           </Button>
           <Button asChild>
-            <Link to={`/conta/${context.data}`}>Área da conta e equipe</Link>
+            <Link to="/configuracoes/conta">Conta e equipe</Link>
           </Button>
           <Button asChild variant="outline">
             <Link to="/comercial/crm">CRM da Central</Link>

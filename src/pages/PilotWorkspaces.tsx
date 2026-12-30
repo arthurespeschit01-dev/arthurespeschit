@@ -345,8 +345,13 @@ function WorkspaceRoute() {
   const { workspaceId } = useParams();
   return <WorkspaceView key={workspaceId} />;
 }
-function WorkspaceView() {
-  const { workspaceId = "" } = useParams(),
+// CRM/Dashboard da agência dentro do layout da própria Central (menu Comercial), sem cara de subconta.
+export function AgencyCommercialView({ workspaceId, section }: { workspaceId: string; section: "crm" | "dashboard" }) {
+  return <WorkspaceView embedded={{ workspaceId, section }} />;
+}
+function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section: string } } = {}) {
+  const params = useParams(),
+    workspaceId = embedded?.workspaceId || params.workspaceId || "",
     { user } = useAuth(),
     location = useLocation(),
     navigate = useNavigate(),
@@ -413,9 +418,10 @@ function WorkspaceView() {
     setLeadDialog(target);
     navigate(location.pathname, { replace: true });
   }, [leadParam, data?.leads, location.pathname, navigate]);
-  const base = `/${w?.account_kind === "agency" ? "conta" : "subcontas"}/${workspaceId}`,
-    section =
-      location.pathname.split("/").pop() === workspaceId
+  const base = embedded ? "/comercial" : `/${w?.account_kind === "agency" ? "conta" : "subcontas"}/${workspaceId}`,
+    section = embedded
+      ? embedded.section
+      : location.pathname.split("/").pop() === workspaceId
         ? "inicio"
         : location.pathname.endsWith("/crm")
           ? "crm"
@@ -521,7 +527,8 @@ function WorkspaceView() {
     );
   const summary = leadSummary(leads, stages, Date.now() - days * 86400000);
   return (
-    <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] min-h-[calc(100dvh-4rem)]">
+    <div className={embedded ? "" : "lg:grid lg:grid-cols-[220px_minmax(0,1fr)] min-h-[calc(100dvh-4rem)]"}>
+      {!embedded && (
       <aside className="border-b lg:border-b-0 lg:border-r p-4 space-y-4 bg-sidebar">
         <label className="block text-xs text-muted-foreground">
           Empresa
@@ -562,9 +569,12 @@ function WorkspaceView() {
           </Link>
         </Button>
       </aside>
-      <main className="p-4 sm:p-6 min-w-0 space-y-5">
+      )}
+      <main className={embedded ? "min-w-0 space-y-5" : "p-4 sm:p-6 min-w-0 space-y-5"}>
         <div>
-          <h1 className="text-2xl font-bold break-words">{w.name}</h1>
+          <h1 className="text-2xl font-bold break-words">
+            {embedded ? (section === "crm" ? "CRM" : "Dashboard comercial") : w.name}
+          </h1>
           <p className="text-sm text-muted-foreground mt-1">
             {section === "crm"
               ? "CRM da empresa"
