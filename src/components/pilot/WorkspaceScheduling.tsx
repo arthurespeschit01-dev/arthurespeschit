@@ -48,7 +48,7 @@ export default function WorkspaceScheduling({
     [phone, setPhone] = useState(""),
     [when, setWhen] = useState(""),
     [calendar, setCalendar] = useState("");
-  const [view, setView] = useState<"calendar" | "list">("calendar");
+  const [view, setView] = useState<"calendar" | "list">(() => (window.innerWidth < 768 ? "list" : "calendar"));
   const [selected, setSelected] = useState<string | null>(null);
   const c = calendars.find((c) => c.id === calendar) || calendars[0];
   return (

@@ -361,13 +361,13 @@ export default function Financeiro() {
         {/* ===== VISÃO GERAL ===== */}
         <TabsContent value="visao" className="space-y-6">
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-            <KpiCard icon={DollarSign} label={`Fees mensais · ${statusFilter.toLowerCase()}`} value={fmt(feesMensais)} accent="text-primary" />
-            <KpiCard icon={DollarSign} label="Receita Bruta" value={fmt(receitaBruta)} accent="text-emerald-400" />
-            <KpiCard icon={TrendingDown} label="Custos Fixos" value={fmt(custosFixos)} accent="text-amber-400" />
-            <KpiCard icon={TrendingDown} label="Custos Variáveis" value={fmt(custosVariaveis)} accent="text-orange-400" />
-            <KpiCard icon={Wallet} label="Lucro Líquido" value={fmt(lucroLiquido)} accent={lucroLiquido >= 0 ? 'text-emerald-400' : 'text-red-400'} />
-            <KpiCard icon={Percent} label="Margem" value={`${margem.toFixed(1)}%`} accent={margem >= 30 ? 'text-emerald-400' : margem >= 10 ? 'text-amber-400' : 'text-red-400'} />
-            <KpiCard icon={Clock} label={`A receber · ${statusFilter==='Todos'?'todos os clientes':statusFilter.toLowerCase()+'s'}`} value={fmt(aReceber)} accent="text-blue-400" />
+            <KpiCard icon={DollarSign} label={`Fees mensais · ${statusFilter.toLowerCase()}`} value={fmt(feesMensais)} accent="" />
+            <KpiCard icon={DollarSign} label="Receita Bruta" value={fmt(receitaBruta)} accent="" />
+            <KpiCard icon={TrendingDown} label="Custos Fixos" value={fmt(custosFixos)} accent="" />
+            <KpiCard icon={TrendingDown} label="Custos Variáveis" value={fmt(custosVariaveis)} accent="" />
+            <KpiCard icon={Wallet} label="Lucro Líquido" value={fmt(lucroLiquido)} accent={lucroLiquido >= 0 ? '' : 'text-red-400'} />
+            <KpiCard icon={Percent} label="Margem" value={receitaBruta > 0 ? `${margem.toFixed(1)}%` : '—'} accent={receitaBruta <= 0 || margem >= 10 ? '' : 'text-red-400'} />
+            <KpiCard icon={Clock} label={`A receber · ${statusFilter==='Todos'?'todos os clientes':statusFilter.toLowerCase()+'s'}`} value={fmt(aReceber)} accent="" />
           </div>
 
           {atrasados.length > 0 && (

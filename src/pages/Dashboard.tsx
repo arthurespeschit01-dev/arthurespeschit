@@ -231,7 +231,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard icon={DollarSign} label="Receita do mês" value={fmt(fin.receita)} accent="" />
         <KpiCard icon={Wallet} label="Lucro Líquido" value={fmt(fin.lucro)} accent={fin.lucro >= 0 ? '' : 'text-red-400'} />
-        <KpiCard icon={Percent} label="Margem" value={`${fin.margem.toFixed(1)}%`} accent={fin.margem >= 10 ? '' : 'text-red-400'} />
+        <KpiCard icon={Percent} label="Margem" value={fin.receita > 0 ? `${fin.margem.toFixed(1)}%` : '—'} accent={fin.receita <= 0 || fin.margem >= 10 ? '' : 'text-red-400'} />
         <KpiCard
           icon={AlertTriangle}
           label="A receber / Atrasado"
