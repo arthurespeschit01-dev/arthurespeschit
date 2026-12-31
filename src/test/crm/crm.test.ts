@@ -47,3 +47,11 @@ describe("CRM", () => {
     expect(relativeTime("2026-12-29T11:55:00Z", now)).toBe("há 5 min");
   });
 });
+
+import { messageLabel } from "@/lib/workspaceCrm";
+describe("messageLabel", () => {
+  it("troca marcador por texto e mantém mensagem normal", () => {
+    expect(messageLabel("[sticker]")).toBe("Figurinha");
+    expect(messageLabel("oi")).toBe("oi");
+  });
+});
