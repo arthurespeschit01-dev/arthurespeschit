@@ -320,7 +320,7 @@ export function LeadDialog({
   const lostReason = String(lead?.attributes?.lost_reason || "");
   return (
     <Dialog open onOpenChange={(v) => !v && !busy && onClose()}>
-      <DialogContent className={`${lead ? "max-w-6xl" : "max-w-2xl"} max-h-[92dvh] overflow-y-auto`}>
+      <DialogContent className={lead ? "max-w-[min(96vw,1500px)] w-full h-[92dvh] flex flex-col overflow-hidden" : "max-w-2xl max-h-[92dvh] overflow-y-auto"}>
         <DialogHeader>
           <DialogTitle>
             {lead ? lead.name : "Novo lead"}
@@ -384,8 +384,8 @@ export function LeadDialog({
             {error}
           </p>
         )}
-        <div className={lead ? "grid md:grid-cols-[minmax(0,380px)_minmax(0,1fr)] gap-4" : ""}>
-          <div className="min-w-0">
+        <div className={lead ? "grid md:grid-cols-[360px_minmax(0,1fr)] gap-6 flex-1 min-h-0" : ""}>
+          <div className={lead ? "min-w-0 overflow-y-auto pr-1" : "min-w-0"}>
             {!lead && !!contacts.data?.length && (
               <div className="mb-4">
                 <Label htmlFor="lead-from-chat">Escolher das conversas</Label>

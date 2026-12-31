@@ -247,7 +247,7 @@ export default function NotificationBar() {
       const overdueUnread = unread.filter(n => n.priority === 0);
       const todayUnread = unread.filter(n => n.priority === 1);
       if (overdueUnread.length > 0) {
-        toast.error(`🚨 ${overdueUnread.length} item(ns) vencido(s)!`, { description: 'Verifique suas notificações.', duration: 6000 });
+        toast.error(overdueUnread.length === 1 ? '1 item vencido' : `${overdueUnread.length} itens vencidos`, { description: 'Verifique suas notificações.', duration: 6000 });
       } else if (todayUnread.length > 0) {
         toast.warning(`⏰ ${todayUnread.length} item(ns) vencem hoje!`, { description: 'Clique no sino para ver.', duration: 5000 });
       }

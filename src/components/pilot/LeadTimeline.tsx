@@ -120,7 +120,7 @@ export default function LeadTimeline({
   const tick = (s: string | null) => ({ sent: "✓", delivered: "✓✓", read: "✓✓ lida", failed: "⚠ não entregue" })[s || ""] || "";
   return (
     <div className="flex flex-col min-h-0 h-full border rounded-lg">
-      <div className="flex-1 overflow-y-auto p-3 space-y-2 bg-muted/20 max-h-[55dvh] min-h-[300px]" aria-live="polite">
+      <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-2 bg-muted/20" aria-live="polite">
         {feed.isPending && <p role="status">Carregando…</p>}
         {feed.error && <p role="alert">{workspaceError(feed.error)}</p>}
         {feed.data?.length === 0 && <p className="text-sm text-muted-foreground">Nada por aqui ainda. Mande uma mensagem ou anote algo.</p>}
@@ -136,7 +136,7 @@ export default function LeadTimeline({
             </div>
           ) : i.kind === "note" ? (
             <div key={"n" + i.id} className="rounded-lg p-2 text-sm bg-amber-100 text-amber-950 dark:bg-amber-900/40 dark:text-amber-50 border border-amber-300/60">
-              <p className="text-[11px] font-semibold">📝 Nota · {who(i.author_id)}</p>
+              <p className="text-[11px] font-semibold">Nota interna · {who(i.author_id)}</p>
               <p className="whitespace-pre-wrap break-words">{i.body}</p>
               <p className="text-[10px] opacity-70">{dateLabel(i.at)}</p>
             </div>
@@ -157,7 +157,7 @@ export default function LeadTimeline({
                 }
               />
               <span className={i.completed ? "line-through opacity-70" : ""}>
-                ✅ Tarefa: {i.title}
+                Tarefa: {i.title}
                 <span className="block text-[11px] opacity-80">
                   {i.due_at ? `Prazo ${dateLabel(i.due_at)} · ` : ""}
                   {i.assignee_user_id ? who(i.assignee_user_id) : "Sem responsável"}
@@ -182,9 +182,9 @@ export default function LeadTimeline({
           <div className="flex gap-1" role="tablist" aria-label="O que fazer">
             {(
               [
-                ["msg", "💬 WhatsApp"],
-                ["note", "📝 Nota"],
-                ["task", "✅ Tarefa"],
+                ["msg", "WhatsApp"],
+                ["note", "Nota"],
+                ["task", "Tarefa"],
               ] as const
             ).map(([k, label]) => (
               <Button key={k} type="button" size="sm" role="tab" aria-selected={mode === k} variant={mode === k ? "default" : "ghost"} onClick={() => setMode(k)}>

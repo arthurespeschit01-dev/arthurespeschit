@@ -71,9 +71,9 @@ export default function CobrancaDialog({ open, onOpenChange, clienteName, valor,
           <Label className="text-xs text-muted-foreground">Tom da mensagem</Label>
           <div className="flex gap-2 flex-wrap">
             {([
-              { id: 'amigavel', label: '😊 Amigável' },
-              { id: 'formal', label: '🎩 Formal' },
-              { id: 'firme', label: '🔥 Firme' },
+              { id: 'amigavel', label: 'Amigável' },
+              { id: 'formal', label: 'Formal' },
+              { id: 'firme', label: 'Firme' },
             ] as { id: Tom; label: string }[]).map(t => (
               <Button
                 key={t.id}

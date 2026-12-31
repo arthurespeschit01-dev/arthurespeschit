@@ -865,14 +865,14 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
                 <div
                   className={
                     (crmView !== "kanban" ? "hidden " : "") +
-                    "flex gap-3 overflow-x-auto pb-4 items-start"
+                    "flex gap-3 overflow-x-auto pb-2 items-stretch h-[calc(100dvh-17rem)] min-h-[420px]"
                   }
                   aria-label="Pipeline da empresa"
                 >
                   {stages.map((s) => (
                     <section
                       key={s.id}
-                      className="w-[280px] shrink-0 max-w-[85vw] rounded-xl border bg-secondary/40"
+                      className="w-[300px] shrink-0 max-w-[85vw] rounded-lg bg-secondary/40 flex flex-col min-h-0"
                       onDragOver={(e) => enabled && e.preventDefault()}
                       onDrop={(e) => {
                         e.preventDefault();
@@ -884,7 +884,7 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
                       }}
                     >
                       <header
-                        className="border-t-4 rounded-t-xl p-3 flex items-center justify-between gap-2"
+                        className="border-t-2 rounded-t-lg px-3 py-2.5 flex items-center justify-between gap-2"
                         style={{ borderColor: s.color }}
                       >
                         <h2 className="font-semibold text-sm break-words">
@@ -901,7 +901,7 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
                           </span>
                         </span>
                       </header>
-                      <div className="p-2 space-y-2 min-h-24">
+                      <div className="p-2 space-y-2 flex-1 min-h-0 overflow-y-auto">
                         {shown
                           .filter((l) => l.stage_id === s.id)
                           .map((l) => (
@@ -911,7 +911,10 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
                               onDragStart={(e) =>
                                 e.dataTransfer.setData("text/plain", l.id)
                               }
-                              className="rounded-lg border bg-card p-3 space-y-3"
+                              onClick={(e) => {
+                                if (!(e.target as HTMLElement).closest("button,select,a,[role=menuitem]")) setLeadDialog(l);
+                              }}
+                              className="rounded-md border bg-card p-3 space-y-2 cursor-pointer hover:border-primary/50 transition-colors"
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <button
@@ -972,12 +975,10 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
                                   </DropdownMenuItem>
                                 </Menu>
                               </div>
-                              {l.phone && (
-                                <p className="text-xs text-muted-foreground break-all">
-                                  {l.phone}
-                                </p>
-                              )}
-                              <p className="text-sm">{money(l.value)}</p>
+                              <p className="text-xs text-muted-foreground flex justify-between gap-2">
+                                <span className="break-all">{l.phone}</span>
+                                {Number(l.value) > 0 && <span className="text-foreground font-medium shrink-0">{money(l.value)}</span>}
+                              </p>
                               <p className="text-xs text-muted-foreground flex flex-wrap gap-x-2 items-center">
                                 <span>{sourceLabels[l.source_type || "manual"] || l.source_type}</span>
                                 {l.updated_at && <span>· {relativeTime(l.updated_at)}</span>}
@@ -1014,7 +1015,7 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
                               )}
                               <select
                                 aria-label={`Etapa de ${l.name}`}
-                                className="w-full h-10 rounded-md border bg-background px-2 text-xs"
+                                className="md:hidden w-full h-10 rounded-md border bg-background px-2 text-xs"
                                 value={l.stage_id}
                                 disabled={!enabled || busy}
                                 onChange={(e) => moveLead(l, e.target.value)}

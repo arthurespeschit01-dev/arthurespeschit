@@ -1,6 +1,6 @@
 /* Owner-only presentation layer. Never changes routes, data, sections or controls. */
 html[data-product-skin="pilot"] {
-  --radius: 0.625rem;
+  --radius: 0.5rem;
   --primary: 265 48% 46%;
   --primary-foreground: 0 0% 100%;
   --ring: 265 48% 46%;
@@ -70,7 +70,7 @@ html[data-product-skin="pilot"] .glass-surface {
   background: hsl(var(--card));
   border-color: hsl(var(--border));
   backdrop-filter: none;
-  border-radius: 12px;
+  border-radius: 8px;
 }
 html[data-product-skin="pilot"] .gradient-text {
   background: none;
