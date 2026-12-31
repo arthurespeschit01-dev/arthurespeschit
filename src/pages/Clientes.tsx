@@ -345,7 +345,7 @@ export default function Clientes() {
               <div className="min-w-0 flex-1">
                 <h3 className="font-semibold text-foreground truncate">{c.name}</h3>
                 {c.payment_day && (
-                  <p className="text-[11px] text-muted-foreground mt-0.5">📅 Pagamento dia {c.payment_day}</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">Pagamento dia {c.payment_day}</p>
                 )}
                 {c.niche && (
                   <span className="inline-block mt-2 text-[11px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">{c.niche}</span>
@@ -402,7 +402,7 @@ export default function Clientes() {
             <div className="min-w-0">
               <h3 className="font-semibold text-foreground truncate">{c.name}</h3>
               {c.payment_day && (
-                <p className="text-[11px] text-muted-foreground">📅 Dia {c.payment_day}</p>
+                <p className="text-[11px] text-muted-foreground">Vence dia {c.payment_day}</p>
               )}
             </div>
             <div className="min-w-0">

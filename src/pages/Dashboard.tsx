@@ -129,7 +129,7 @@ export default function Dashboard() {
     const recAvulsa = transacoes.filter(t => t.tipo === 'entrada').reduce((s, t) => s + Number(t.valor), 0);
     const receita = recMens + recAvulsa;
     const saidas = transacoes.filter(t => t.tipo === 'saida');
-    const ehVar = (t: any) => !!t.cliente_id || t.natureza === 'variavel' || (t.natureza !== 'fixo' && !!t.categoria && (CUSTOS_DIRETOS.has(t.categoria) || t.categoria === 'Freelancer' || t.categoria === 'Impulsionamento'));
+    const ehVar = (t: (typeof saidas)[number] & { natureza?: string | null }) => !!t.cliente_id || t.natureza === 'variavel' || (t.natureza !== 'fixo' && !!t.categoria && (CUSTOS_DIRETOS.has(t.categoria) || t.categoria === 'Freelancer' || t.categoria === 'Impulsionamento'));
     const custosDiretos = saidas.filter(ehVar).reduce((s, t) => s + Number(t.valor), 0);
     const custosFixos = saidas.filter(t => !ehVar(t)).reduce((s, t) => s + Number(t.valor), 0);
     const lucro = receita - custosDiretos - custosFixos;
@@ -229,25 +229,25 @@ export default function Dashboard() {
 
       {/* KPIs financeiros */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard icon={DollarSign} label="Receita do mês" value={fmt(fin.receita)} accent="text-amber-400" />
-        <KpiCard icon={Wallet} label="Lucro Líquido" value={fmt(fin.lucro)} accent={fin.lucro >= 0 ? 'text-emerald-400' : 'text-red-400'} />
-        <KpiCard icon={Percent} label="Margem" value={`${fin.margem.toFixed(1)}%`} accent={fin.margem >= 30 ? 'text-emerald-400' : fin.margem >= 10 ? 'text-amber-400' : 'text-red-400'} />
+        <KpiCard icon={DollarSign} label="Receita do mês" value={fmt(fin.receita)} accent="" />
+        <KpiCard icon={Wallet} label="Lucro Líquido" value={fmt(fin.lucro)} accent={fin.lucro >= 0 ? '' : 'text-red-400'} />
+        <KpiCard icon={Percent} label="Margem" value={`${fin.margem.toFixed(1)}%`} accent={fin.margem >= 10 ? '' : 'text-red-400'} />
         <KpiCard
           icon={AlertTriangle}
           label="A receber / Atrasado"
           value={fmt(fin.aReceber)}
           sub={fin.totalAtrasado > 0 ? `${fin.atrasadasCount} atrasada(s) — ${fmt(fin.totalAtrasado)}` : 'Sem atrasados'}
-          accent={fin.totalAtrasado > 0 ? 'text-red-400' : 'text-emerald-400'}
+          accent={fin.totalAtrasado > 0 ? 'text-red-400' : ''}
           onClick={() => navigate('/financeiro')}
         />
       </div>
 
       {/* KPIs de clientes */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard icon={Users} label="Total de Clientes" value={String(totalClientes)} accent="text-[hsl(var(--neon-purple))]" />
-        <KpiCard icon={TrendingUp} label="Ativos" value={String(clientesAtivos)} accent="text-emerald-400" />
-        <KpiCard icon={Clock} label="Pausados" value={String(clientesPausados)} accent="text-amber-400" />
-        <KpiCard icon={AlertTriangle} label="Margem baixa (<20%)" value={String(baixaMargem.length)} accent={baixaMargem.length > 0 ? 'text-red-400' : 'text-emerald-400'} />
+        <KpiCard icon={Users} label="Total de Clientes" value={String(totalClientes)} accent="" />
+        <KpiCard icon={TrendingUp} label="Ativos" value={String(clientesAtivos)} accent="" />
+        <KpiCard icon={Clock} label="Pausados" value={String(clientesPausados)} accent="" />
+        <KpiCard icon={AlertTriangle} label="Margem baixa (<20%)" value={String(baixaMargem.length)} accent={baixaMargem.length > 0 ? 'text-red-400' : ''} />
       </div>
 
       {/* Saldos das contas de anúncio */}
@@ -256,28 +256,28 @@ export default function Dashboard() {
           icon={XCircle}
           label="Contas sem saldo"
           value={String(contasSemSaldo.length)}
-          accent={contasSemSaldo.length > 0 ? 'text-red-400' : 'text-emerald-400'}
+          accent={contasSemSaldo.length > 0 ? 'text-red-400' : ''}
           onClick={() => navigate('/clientes')}
         />
         <KpiCard
           icon={AlertTriangle}
           label="Saldo baixo"
           value={String(contasBaixoSaldo.length)}
-          accent={contasBaixoSaldo.length > 0 ? 'text-amber-400' : 'text-emerald-400'}
+          accent={contasBaixoSaldo.length > 0 ? 'text-amber-400' : ''}
           onClick={() => navigate('/clientes')}
         />
         <KpiCard
           icon={AlertCircle}
           label="Contas com erro"
           value={String(contasComErro.length)}
-          accent={contasComErro.length > 0 ? 'text-red-400' : 'text-emerald-400'}
+          accent={contasComErro.length > 0 ? 'text-red-400' : ''}
           onClick={() => navigate('/clientes')}
         />
         <KpiCard
           icon={Wallet}
           label="Total de contas Meta"
           value={String(balanceAccounts.length)}
-          accent="text-[hsl(var(--neon-blue))]"
+          accent=""
           onClick={() => navigate('/clientes')}
         />
       </div>
@@ -293,10 +293,10 @@ export default function Dashboard() {
           <div className="space-y-2">
             {[...contasSemSaldo, ...contasComErro, ...contasBaixoSaldo].slice(0, 6).map(a => {
               const st = getBalanceStatus(a);
-              const cor = st === 'empty' || st === 'error' ? 'bg-red-500/10 border-red-500/30 text-red-400' : 'bg-amber-500/10 border-amber-500/30 text-amber-400';
+              const cor = st === 'empty' || st === 'error' ? 'border-l-red-500 text-red-400' : 'border-l-amber-500 text-amber-400';
               const label = st === 'empty' ? 'Sem saldo' : st === 'error' ? (a.account_status_label || 'Erro') : 'Saldo baixo';
               return (
-                <div key={a.account_id} className={`flex items-center justify-between gap-3 p-3 rounded-lg border ${cor}`}>
+                <div key={a.account_id} className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-md border border-l-2 bg-background/40 ${cor}`}>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-foreground truncate">{a.account_name || 'Sem nome'}</p>
                     <p className="text-[11px] text-muted-foreground truncate">{a.client_name}</p>
@@ -353,7 +353,7 @@ export default function Dashboard() {
                     <p className="text-sm font-medium text-foreground truncate">{r.client.name}</p>
                     <p className="text-xs text-muted-foreground">Margem {r.margem.toFixed(1)}%</p>
                   </div>
-                  <div className="text-sm font-semibold text-emerald-400">{fmt(r.receita)}</div>
+                  <div className="text-sm font-semibold">{fmt(r.receita)}</div>
                 </div>
               ))}
             </div>
@@ -367,7 +367,7 @@ export default function Dashboard() {
             <button onClick={() => navigate('/financeiro')} className="text-xs text-primary hover:underline">Análise completa</button>
           </div>
           {baixaMargem.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-4">Nenhum cliente abaixo de 20% de margem 🎉</p>
+            <p className="text-sm text-muted-foreground text-center py-4">Nenhum cliente abaixo de 20% de margem.</p>
           ) : (
             <div className="space-y-2">
               {baixaMargem.slice(0, 5).map(r => (
@@ -498,8 +498,8 @@ function KpiCard({ icon: Icon, label, value, sub, accent, onClick }: {
       className={`dashboard-metric glass-surface rounded-xl p-5 transition-colors ${onClick ? 'cursor-pointer hover:border-primary/40' : 'hover:border-primary/20'}`}
     >
       <div className="flex items-center justify-between mb-3">
-        <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{label}</span>
-        <Icon className={`w-4 h-4 ${accent}`} />
+        <span className="text-xs text-muted-foreground font-medium">{label}</span>
+        <Icon className={`w-4 h-4 ${accent || "text-muted-foreground"}`} />
       </div>
       <div className={`text-xl sm:text-2xl font-bold ${accent} break-words leading-tight`}>{value}</div>
       {sub && <div className="text-xs text-muted-foreground mt-1 break-words">{sub}</div>}

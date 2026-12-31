@@ -79,27 +79,24 @@ export default function WorkspaceCrmTools({
             : String(value);
   return (
     <section className="space-y-3">
-      <div className="flex gap-2 flex-wrap">
+      <div className="flex gap-2 flex-wrap items-center">
+        <div className="inline-flex rounded-md border p-0.5 bg-muted/40" role="tablist" aria-label="Visualização do CRM">
+          {([["kanban", "Kanban"], ["list", "Lista"], ["history", "Histórico"]] as const).map(([v, label]) => (
+            <button
+              key={v}
+              role="tab"
+              aria-selected={view === v}
+              onClick={() => setView(v)}
+              className={`px-3 h-8 rounded text-sm ${view === v ? "bg-background text-foreground shadow-sm font-medium" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <Button
-          variant={view === "kanban" ? "default" : "outline"}
-          onClick={() => setView("kanban")}
-        >
-          Kanban
-        </Button>
-        <Button
-          variant={view === "list" ? "default" : "outline"}
-          onClick={() => setView("list")}
-        >
-          Lista de oportunidades
-        </Button>
-        <Button
-          variant={view === "history" ? "default" : "outline"}
-          onClick={() => setView("history")}
-        >
-          Histórico do CRM
-        </Button>
-        <Button
-          variant="outline"
+          variant="ghost"
+          size="sm"
+          className="ml-auto"
           onClick={() => {
             const cell = (v: unknown) =>
               '"' +

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Paperclip } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   requireRows,
@@ -198,13 +199,13 @@ export default function WorkspaceConversations({
           Integrações para receber e enviar mensagens.
         </p>
       ) : (
-        <div className="border rounded-xl overflow-hidden grid md:grid-cols-[300px_minmax(0,1fr)] min-h-[560px] bg-card">
+        <div className="border rounded-xl overflow-hidden grid md:grid-cols-[340px_minmax(0,1fr)] h-[calc(100dvh-11rem)] min-h-[480px] bg-card">
           <aside
-            className={`border-r min-w-0 ${phone ? "hidden md:block" : ""}`}
+            className={`border-r min-w-0 flex-col min-h-0 ${phone ? "hidden md:flex" : "flex"}`}
           >
             <div className="p-3 space-y-2 border-b">
               <Input
-                placeholder="Buscar conversa"
+                placeholder="Buscar ou digitar um número"
                 aria-label="Buscar conversa"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -214,20 +215,21 @@ export default function WorkspaceConversations({
                   size="sm"
                   variant="outline"
                   onClick={() => {
-                    const p = window.prompt("WhatsApp com DDI e DDD:");
-                    if (p) {
-                      setPhone(p.replace(/\D/g, ""));
+                    const p = search.replace(/\D/g, "");
+                    if (p.length >= 10) {
+                      setPhone(p.length <= 11 ? `55${p}` : p);
+                      setSearch("");
                       setText("");
                       setFile(null);
                       setRequest(crypto.randomUUID());
-                    }
+                    } else setError("Digite na busca o WhatsApp com DDD para iniciar a conversa.");
                   }}
                 >
                   Nova conversa
                 </Button>
               )}
             </div>
-            <div className="max-h-[560px] overflow-y-auto">
+            <div className="flex-1 min-h-0 overflow-y-auto">
               {[...groups.values()]
                 .filter((m) =>
                   `${nameFor(contactKey(m.phone))} ${m.phone}`
@@ -265,7 +267,7 @@ export default function WorkspaceConversations({
                             </span>
                             <span className="block text-xs text-muted-foreground truncate mt-0.5">
                               {m.direction === "saida" ? "Você: " : ""}
-                              {m.body === "[anexo]" ? "📎 Anexo" : m.body === "[audio]" ? "🎙 Áudio" : m.body === "[image]" || m.body === "[imagem]" ? "📷 Imagem" : m.body}
+                              {m.body === "[anexo]" ? "Anexo" : m.body === "[audio]" ? "Áudio" : m.body === "[image]" || m.body === "[imagem]" ? "Imagem" : m.body}
                             </span>
                           </span>
                         </>
@@ -281,7 +283,7 @@ export default function WorkspaceConversations({
             </div>
           </aside>
           <section
-            className={`flex flex-col min-w-0 ${!phone ? "hidden md:flex" : ""}`}
+            className={`flex flex-col min-w-0 min-h-0 ${!phone ? "hidden md:flex" : ""}`}
           >
             <header className="p-3 border-b flex flex-wrap gap-3 items-center">
               <Button
@@ -371,11 +373,11 @@ export default function WorkspaceConversations({
                 </div>
               )}
             </header>
-            <div className="flex-1 max-h-[490px] min-h-80 overflow-y-auto bg-muted/20 p-4 space-y-3">
+            <div className="flex-1 min-h-0 overflow-y-auto bg-muted/20 px-6 py-4 space-y-2">
               {messages.map((m) => (
                 <article
                   key={m.id}
-                  className={`max-w-[85%] w-fit rounded-xl p-3 text-sm ${m.direction === "saida" ? "ml-auto bg-primary text-primary-foreground" : "bg-card border"}`}
+                  className={`max-w-[70%] w-fit rounded-lg px-3 py-2 text-sm ${m.direction === "saida" ? "ml-auto bg-primary text-primary-foreground" : "bg-card border"}`}
                 >
                   {m.is_group && m.sender_name && (
                     <p className="font-semibold text-xs mb-1">
@@ -470,8 +472,8 @@ export default function WorkspaceConversations({
                       setRequest(crypto.randomUUID());
                     }}
                   />
-                  <label className="inline-flex items-center px-2 text-lg cursor-pointer" title="Anexar arquivo">
-                    📎
+                  <label className="inline-flex items-center px-2 text-muted-foreground hover:text-foreground cursor-pointer" title="Anexar arquivo">
+                    <Paperclip className="h-4 w-4" />
                     <input
                       type="file"
                       className="sr-only"

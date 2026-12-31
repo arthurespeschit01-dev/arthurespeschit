@@ -232,7 +232,6 @@ export default function OnboardingTour() {
         <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2">
           Etapa {step + 1} de {total}
         </p>
-        <div className="text-4xl mb-3">{current.icon}</div>
         <h3 className="text-lg font-semibold text-foreground mb-2">{current.title}</h3>
         <p className="text-sm text-muted-foreground leading-relaxed mb-5">{current.description}</p>
 
