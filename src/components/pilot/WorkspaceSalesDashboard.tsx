@@ -99,7 +99,7 @@ export default function WorkspaceSalesDashboard({
               </article>
             ))}
           </div>
-          <div className="grid sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               ["Conversas", m.conversations],
               ["Contatos no CRM", m.opportunities],
