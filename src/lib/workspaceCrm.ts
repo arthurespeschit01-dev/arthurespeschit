@@ -94,3 +94,14 @@ export const stageColor = (s: { color: string; kind?: string | null }, index: nu
       : s.kind === "lost"
         ? "#ef4444"
         : stagePalette[index % stagePalette.length];
+
+// Janela de atendimento do WhatsApp oficial: mensagem livre só até 24h depois da última mensagem do contato.
+export const whatsappWindow = (lastInbound: string | null | undefined, now = Date.now()) => {
+  if (!lastInbound) return { open: false, hoursLeft: 0 };
+  const left = new Date(lastInbound).getTime() + 24 * 3600e3 - now;
+  return { open: left > 0, hoursLeft: Math.max(0, Math.ceil(left / 3600e3)) };
+};
+export const windowNotice = (w: { open: boolean; hoursLeft: number }) =>
+  w.open
+    ? `Janela do WhatsApp aberta · fecha em ${w.hoursLeft}h`
+    : "Mais de 24h sem mensagem do contato: o WhatsApp só entrega modelo aprovado. Peça para ele responder primeiro.";

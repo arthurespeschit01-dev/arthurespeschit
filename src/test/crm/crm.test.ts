@@ -64,3 +64,13 @@ describe("stageColor", () => {
     expect(stageColor({ color: "#8b5cf6", kind: "open" }, 1)).toBe("#3b82f6");
   });
 });
+
+import { whatsappWindow } from "@/lib/workspaceCrm";
+describe("whatsappWindow", () => {
+  const now = Date.parse("2026-12-31T12:00:00Z");
+  it("aberta até 24h depois da última mensagem do contato", () => {
+    expect(whatsappWindow("2026-12-31T02:00:00Z", now)).toEqual({ open: true, hoursLeft: 14 });
+    expect(whatsappWindow("2026-12-30T11:00:00Z", now).open).toBe(false);
+    expect(whatsappWindow(null, now).open).toBe(false);
+  });
+});

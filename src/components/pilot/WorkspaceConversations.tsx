@@ -16,7 +16,7 @@ import {
   type WorkspacePipeline,
   type WorkspaceStage,
 } from "@/lib/clientWorkspaces";
-import { contactKey, initials, messageLabel } from "@/lib/workspaceCrm";
+import { contactKey, initials, messageLabel, whatsappWindow, windowNotice } from "@/lib/workspaceCrm";
 // Avatar com as iniciais (a API oficial do WhatsApp não entrega foto de perfil), cor fixa por contato.
 const COLORS = ["bg-violet-600", "bg-sky-600", "bg-emerald-600", "bg-amber-600", "bg-rose-600", "bg-indigo-600", "bg-teal-600", "bg-fuchsia-600"];
 function Avatar({ name, seed, size = "h-10 w-10 text-sm" }: { name: string; seed: string; size?: string }) {
@@ -162,6 +162,7 @@ export default function WorkspaceConversations({
     ? leads.find((l) => contactKey(l.phone) === key)
     : undefined;
   const title = nameFor(key) || lead?.name || phone;
+  const win = whatsappWindow([...messages].reverse().find((m) => m.direction !== "saida")?.created_at);
   const refreshCrm = () =>
     client.invalidateQueries({ queryKey: ["pilot-client-workspaces", user?.id] });
   const crm = async (fn: () => Promise<{ error: unknown }>) => {
@@ -184,8 +185,7 @@ export default function WorkspaceConversations({
     .sort((a, b) => a.position - b.position)[0];
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap justify-between gap-3">
-        <h2 className="text-xl font-semibold">Conversas</h2>
+      <div className="flex flex-wrap justify-end gap-3">
         <p className="text-sm text-muted-foreground">
           {status.data?.connected
             ? `Conectado · ${status.data.phone}`
@@ -460,6 +460,9 @@ export default function WorkspaceConversations({
                     .finally(() => setBusy(false));
                 }}
               >
+                {!groups.get(key)?.is_group && (
+                  <p className={`text-[11px] ${win.open ? "text-muted-foreground" : "text-amber-400"}`}>{windowNotice(win)}</p>
+                )}
                 <div className="flex gap-2">
                   <Input
                     aria-label="Escrever mensagem"

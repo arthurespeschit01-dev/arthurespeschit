@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { requireRows, workspaceDb, workspaceError, type WorkspaceLead } from "@/lib/clientWorkspaces";
 import { dateLabel, workspaceOperation, type TeamMember } from "@/lib/workspaceCommercial";
-import { whatsappDigits, messageLabel } from "@/lib/workspaceCrm";
+import { whatsappDigits, messageLabel, whatsappWindow, windowNotice } from "@/lib/workspaceCrm";
 import WorkspaceMessageAsset from "./WorkspaceMessageAsset";
 
 // Linha do tempo do lead no estilo Kommo/RD: conversa do WhatsApp, notas, tarefas e mudanças num só lugar,
@@ -223,7 +223,11 @@ export default function LeadTimeline({
             />
           )}
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-          <div className="flex justify-end">
+          <div className="flex justify-between items-center gap-3">
+            {mode === "msg" && phone ? (() => {
+              const w = whatsappWindow([...(feed.data || [])].reverse().find((i) => i.kind === "msg" && i.direction !== "saida")?.at);
+              return <p className={`text-[11px] ${w.open ? "text-muted-foreground" : "text-amber-400"}`}>{windowNotice(w)}</p>;
+            })() : <span />}
             <Button type="submit" size="sm" disabled={busy || !text.trim() || (mode === "msg" && !phone)}>
               {busy ? "Enviando…" : mode === "msg" ? "Enviar no WhatsApp" : mode === "note" ? "Salvar nota" : "Criar tarefa"}
             </Button>

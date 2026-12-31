@@ -57,7 +57,7 @@ import {
   leadSummary,
   relativeTime,
   sourceLabels,
-  whatsappDigits, stageColor } from "@/lib/workspaceCrm";
+  whatsappDigits, stageColor, messageLabel } from "@/lib/workspaceCrm";
 import type { TeamMember } from "@/lib/workspaceCommercial";
 function Menu({
   label,
@@ -345,7 +345,7 @@ function WorkspaceRoute() {
   return <WorkspaceView key={workspaceId} />;
 }
 // CRM/Dashboard da agência dentro do layout da própria Central (menu Comercial), sem cara de subconta.
-export function AgencyCommercialView({ workspaceId, section }: { workspaceId: string; section: "crm" | "dashboard" }) {
+export function AgencyCommercialView({ workspaceId, section }: { workspaceId: string; section: "crm" | "dashboard" | "conversas" }) {
   return <WorkspaceView embedded={{ workspaceId, section }} />;
 }
 function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section: string } } = {}) {
@@ -377,6 +377,25 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState({ source: "", tag: "", assignee: "", mine: false }),
     [days, setDays] = useState(30);
+  // Última mensagem de cada lead, para o card mostrar quem está esperando resposta.
+  const lastMessages = useQuery({
+    queryKey: ["workspace-last-messages", workspaceId],
+    refetchInterval: 15000,
+    queryFn: async () => {
+      const r = await workspaceDb
+        .from("agency_workspace_messages")
+        .select("lead_id,body,direction,created_at")
+        .eq("workspace_id", workspaceId)
+        .not("lead_id", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (r.error) throw r.error;
+      const last = new Map<string, { body: string; direction: string; created_at: string }>();
+      for (const m of r.data as { lead_id: string; body: string; direction: string; created_at: string }[])
+        if (!last.has(m.lead_id)) last.set(m.lead_id, m);
+      return last;
+    },
+  });
   const members = useQuery({
     queryKey: ["workspace-members", user?.id, workspaceId],
     queryFn: async () => {
@@ -572,7 +591,7 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
       <main className={embedded ? "min-w-0 space-y-5" : "p-4 sm:p-6 min-w-0 space-y-5"}>
         <div>
           <h1 className="text-2xl font-bold break-words">
-            {embedded ? (section === "crm" ? "CRM" : "Dashboard comercial") : w.name}
+            {embedded ? ({ crm: "CRM", conversas: "Conversas" } as Record<string, string>)[section] || "Dashboard comercial" : w.name}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             {section === "crm"
@@ -982,6 +1001,17 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
                                 <span className="break-all">{l.phone}</span>
                                 {Number(l.value) > 0 && <span className="text-foreground font-medium shrink-0">{money(l.value)}</span>}
                               </p>
+                              {(() => {
+                                const m = lastMessages.data?.get(l.id);
+                                if (!m) return null;
+                                const waiting = m.direction !== "saida";
+                                return (
+                                  <p className={`text-xs truncate flex items-center gap-1.5 ${waiting ? "text-foreground" : "text-muted-foreground"}`} title={waiting ? "Aguardando sua resposta" : undefined}>
+                                    {waiting && <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />}
+                                    <span className="truncate">{waiting ? "" : "Você: "}{messageLabel(m.body)}</span>
+                                  </p>
+                                );
+                              })()}
                               <p className="text-xs text-muted-foreground flex flex-wrap gap-x-2 items-center">
                                 <span>{sourceLabels[l.source_type || "manual"] || l.source_type}</span>
                                 {l.updated_at && <span>· {relativeTime(l.updated_at)}</span>}
