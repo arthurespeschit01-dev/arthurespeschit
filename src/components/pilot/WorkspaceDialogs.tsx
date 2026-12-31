@@ -251,6 +251,32 @@ export function LeadDialog({
     [error, setError] = useState(""),
     [duplicate, setDuplicate] = useState<WorkspaceLead | null>(null);
   const pipelineStages = stages.filter((s) => s.pipeline_id === form.pipeline_id);
+  // Novo lead: escolher alguém das conversas do WhatsApp que ainda não está no CRM (prospecção).
+  const contacts = useQuery({
+    queryKey: ["workspace-contacts-sem-lead", workspace],
+    enabled: !lead && !readOnly,
+    queryFn: async () => {
+      const r = await workspaceDb
+        .from("agency_workspace_messages")
+        .select("phone,contact_name,created_at")
+        .eq("workspace_id", workspace)
+        .eq("is_group", false)
+        .order("created_at", { ascending: false })
+        .limit(1000);
+      if (r.error) throw r.error;
+      const known = new Set(leads.map((l) => contactKey(l.phone)).filter(Boolean));
+      const seen = new Map<string, { phone: string; name: string }>();
+      for (const m of r.data as { phone: string; contact_name: string | null }[]) {
+        const k = contactKey(m.phone);
+        if (!k || known.has(k)) continue;
+        const name = m.contact_name && m.contact_name !== m.phone ? m.contact_name : "";
+        const cur = seen.get(k);
+        if (!cur) seen.set(k, { phone: m.phone, name });
+        else if (!cur.name && name) cur.name = name;
+      }
+      return [...seen.values()];
+    },
+  });
   const memberName = (id: unknown) =>
     members.find((m) => m.user_id === id)?.display_name ||
     members.find((m) => m.user_id === id)?.email ||
@@ -360,6 +386,27 @@ export function LeadDialog({
         )}
         <div className={lead ? "grid md:grid-cols-[minmax(0,380px)_minmax(0,1fr)] gap-4" : ""}>
           <div className="min-w-0">
+            {!lead && !!contacts.data?.length && (
+              <div className="mb-4">
+                <Label htmlFor="lead-from-chat">Escolher das conversas</Label>
+                <select
+                  id="lead-from-chat"
+                  className="h-10 w-full rounded-md border bg-background px-2 text-sm"
+                  defaultValue=""
+                  onChange={(e) => {
+                    const c = contacts.data?.find((x) => x.phone === e.target.value);
+                    if (c) setForm((f) => ({ ...f, name: c.name || c.phone, phone: c.phone }));
+                  }}
+                >
+                  <option value="">— Contato do WhatsApp (opcional) —</option>
+                  {contacts.data.map((c) => (
+                    <option key={c.phone} value={c.phone}>
+                      {c.name ? `${c.name} · ${c.phone}` : c.phone}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <form
               className="space-y-4"
               onSubmit={async (e) => {
