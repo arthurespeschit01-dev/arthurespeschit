@@ -115,4 +115,4 @@ export const intervalUnit: Record<string, [string, string]> = {
 };
 
 // Data final e modo "no agendamento" dependem da migração tarefas_recorrencia_v2 no banco.
-export const recurrenceV2 = false;
+export const recurrenceV2 = true;
