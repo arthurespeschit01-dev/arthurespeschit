@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 
@@ -36,29 +35,9 @@ import {TaskProgress} from '@/components/tasks/TaskProgress';
 import {TaskStatusSelect} from '@/components/tasks/TaskStatusSelect';
 import {TaskAssigneeSelect} from '@/components/tasks/TaskAssigneeSelect';
 import {TaskBulkActions} from '@/components/tasks/TaskBulkActions';
-
-const recurrenceLabels: Record<string, string> = {
-  none: 'Não repetir',
-  daily: 'Diariamente',
-  weekly: 'Semanalmente',
-  monthly: 'Mensalmente',
-  yearly: 'Anualmente',
-};
-
-const weekDayLabels = [
-  { value: 0, label: 'Dom', full: 'Domingo' },
-  { value: 1, label: 'Seg', full: 'Segunda' },
-  { value: 2, label: 'Ter', full: 'Terça' },
-  { value: 3, label: 'Qua', full: 'Quarta' },
-  { value: 4, label: 'Qui', full: 'Quinta' },
-  { value: 5, label: 'Sex', full: 'Sexta' },
-  { value: 6, label: 'Sáb', full: 'Sábado' },
-];
-
-const monthLabels = [
-  'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
-  'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez',
-];
+import {TaskRecurrenceFields} from '@/components/tasks/TaskRecurrenceFields';
+import {TaskCheck} from '@/components/tasks/TaskCheck';
+import {recurrenceSummary,recurrenceV2} from '@/lib/taskRecurrence';
 
 interface Client {
   id: string;
@@ -123,6 +102,7 @@ export default function Tasks() {
   const [uploading, setUploading] = useState(false);
   const [detailTask, setDetailTask] = useState<Task | null>(null);
   const [newComment, setNewComment] = useState('');
+  const [quickTitle,setQuickTitle]=useState('');
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<string | null>(null);
   const selfName=useResponsibleName();
@@ -130,7 +110,7 @@ export default function Tasks() {
     title: '', description: '', status: 'pendente', priority: 'média', assignee_name:'',assignee_user_id:null as string|null,area:'',
     start_date: '', end_date: '', client_id: '',
     recurrence: 'none', recurrence_interval: 1,
-    recurrence_days: [] as number[],
+    recurrence_days: [] as number[], recurrence_until: '', recurrence_mode: 'on_complete',
   });
 
   const load = useCallback(async () => {
@@ -170,7 +150,7 @@ export default function Tasks() {
 
   const openNew = () => {
     setEditing(null);if(view==='historico')setView('tabela');setFilterStatus('todos');setFilterPeriod('todos');setSearch('');
-    setForm({ title: '', description: '', status: 'pendente', priority: filterPriority==='todos'?'média':filterPriority, start_date: '', end_date: '', client_id: filterClient==='todos'?'':filterClient, recurrence: 'none', recurrence_interval: 1, recurrence_days: [],assignee_name:filterAssignee==='self'?selfName:'',assignee_user_id:filterAssignee==='self'?userId||null:null,area:filterArea==='todos'?'':filterArea });
+    setForm({ title: '', description: '', status: 'pendente', priority: filterPriority==='todos'?'média':filterPriority, start_date: '', end_date: '', client_id: filterClient==='todos'?'':filterClient, recurrence: 'none', recurrence_interval: 1, recurrence_days: [], recurrence_until: '', recurrence_mode: 'on_complete',assignee_name:filterAssignee==='self'?selfName:'',assignee_user_id:filterAssignee==='self'?userId||null:null,area:filterArea==='todos'?'':filterArea });
     setOpen(true);
   };
 
@@ -180,7 +160,7 @@ export default function Tasks() {
       title: t.title, description: t.description || '', status: t.status, priority: t.priority,assignee_name:t.assignee_name||'',assignee_user_id:t.assignee_user_id||null,area:t.area||'',
       start_date: t.start_date || '', end_date: t.end_date || '', client_id: t.client_id || '',
       recurrence: t.recurrence || 'none', recurrence_interval: t.recurrence_interval || 1,
-      recurrence_days: t.recurrence_days || [],
+      recurrence_days: t.recurrence_days || [], recurrence_until: t.recurrence_until || '', recurrence_mode: t.recurrence_mode || 'on_complete',
     });
     setOpen(true);
   };
@@ -195,6 +175,7 @@ export default function Tasks() {
       recurrence: form.recurrence || 'none',
       recurrence_interval: Math.min(1000,Math.max(1, Number(form.recurrence_interval) || 1)),
       recurrence_days: form.recurrence === 'none' ? [] : [...form.recurrence_days].sort((a, b) => a - b),
+      ...(recurrenceV2 ? { recurrence_until: form.recurrence_until || null, recurrence_mode: form.recurrence_mode } : {}),
     };
     if(form.recurrence!=='none'&&!form.start_date){toast.error('Defina a data de início da recorrência.');return;}
     if(form.start_date&&form.end_date&&form.start_date>form.end_date){toast.error('O prazo deve ser igual ou posterior à data de início.');return;}
@@ -213,6 +194,13 @@ export default function Tasks() {
     void load();
   };
 
+  // Criação rápida (ClickUp/Todoist): título + Enter; herda os filtros em uso e fica com você.
+  const quickAdd=async()=>{
+    const title=quickTitle.trim();if(!user||!title||saving)return;setSaving(true);
+    const {error}=await supabase.from('operational_tasks').insert({user_id:user.id,title:title.slice(0,290),status:'pendente',priority:filterPriority==='todos'?'média':filterPriority,assignee_user_id:user.id,assignee_name:selfName,area:filterArea==='todos'?'':filterArea,client_id:filterClient==='todos'?null:filterClient,end_date:filterPeriod==='hoje'?String(summary.today):null});
+    setSaving(false);if(error){toast.error('Não foi possível criar a tarefa.');return;}
+    setQuickTitle('');void load();
+  };
   const applyPatch=async(ids:string[],patch:TaskPatch)=>{
     if(!userId||mutationLock.current||!ids.length)return false;mutationLock.current=true;setMutating(true);++loadSequence.current;
     const {error}=await supabase.rpc('agency_tasks_update',{p_ids:ids,p_patch:patch});
@@ -337,6 +325,7 @@ export default function Tasks() {
       <Popover><PopoverTrigger asChild><Button variant="outline" className="h-10 text-xs gap-2"><Filter size={14}/>Filtros e ordenação{(filterClient!=='todos'||filterPriority!=='todos'||filterAssignee!=='todos'||filterArea!=='todos'||filterStatus!=='todos'||filterPeriod!=='todos')&&<span className="h-2 w-2 bg-primary rounded-full"/>}</Button></PopoverTrigger><PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] max-h-[75dvh] overflow-y-auto space-y-3"><div><Label>Cliente</Label><select aria-label="Filtrar tarefas por cliente" value={filterClient} onChange={e=>setFilterClient(e.target.value)} className="w-full h-11 rounded-md border bg-secondary px-2 text-sm"><option value="todos">Todos os clientes</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div><div><Label>Área</Label><select aria-label="Filtrar tarefas por área" value={filterArea} onChange={e=>setFilterArea(e.target.value)} className="w-full h-11 rounded-md border bg-secondary px-2 text-sm"><option value="todos">Todas as áreas</option>{taskAreas.map(area=><option key={area} value={area}>{area}</option>)}</select></div><div><Label>Responsável</Label><select aria-label="Filtrar tarefas por responsável" value={filterAssignee} onChange={e=>setFilterAssignee(e.target.value)} className="w-full h-11 rounded-md border bg-secondary px-2 text-sm"><option value="todos">Todos</option><option value="self">{selfName}</option><option value="none">Sem responsável</option></select></div><div><Label>Prioridade</Label><select aria-label="Filtrar prioridade das tarefas" value={filterPriority} onChange={e=>setFilterPriority(e.target.value)} className="w-full h-11 rounded-md border bg-secondary px-2 text-sm"><option value="todos">Todas as prioridades</option><option value="alta">Alta</option><option value="média">Média</option><option value="baixa">Baixa</option></select></div><div><Label>Status</Label><Select value={filterStatus} onValueChange={value=>{setFilterStatus(value);if(isClosedTask({status:value})&&view!=='historico'){setView('historico');setHistoryPeriod('todos')}}}><SelectTrigger aria-label="Filtrar status das tarefas"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="todos">Todos os status</SelectItem>{Object.entries(statusConfig).map(([key,cfg])=><SelectItem key={key} value={key} style={taskStatusColors[key]} className="my-1 min-h-11">{cfg.label}</SelectItem>)}</SelectContent></Select></div><div><Label>Ordenação</Label><select aria-label="Ordenar tarefas" value={sort} onChange={e=>setSort(e.target.value)} className="w-full h-11 rounded-md border bg-secondary px-2 text-sm"><option value="prazo">{view==='historico'?'Mais recentes':'Prazo mais próximo'}</option><option value="prioridade">Prioridade</option><option value="titulo">Título</option></select></div>{view!=='historico'&&<div><Label>Datas</Label><select aria-label="Filtrar prazo das tarefas" value={filterPeriod} onChange={e=>setFilterPeriod(e.target.value)} className="w-full h-11 rounded-md border bg-secondary px-2 text-sm"><option value="todos">Todas as disponíveis</option><option value="vencidas">Atrasadas</option><option value="hoje">Hoje</option><option value="sem_data">Sem prazo</option><option value="custom">Intervalo personalizado</option></select>{filterPeriod==='custom'&&<div className="grid grid-cols-2 gap-2 pt-2"><Input aria-label="Data inicial" type="date" value={dateFrom?format(dateFrom,'yyyy-MM-dd'):''} onChange={e=>setDateFrom(e.target.value?new Date(e.target.value+'T12:00:00'):undefined)}/><Input aria-label="Data final" type="date" value={dateTo?format(dateTo,'yyyy-MM-dd'):''} onChange={e=>setDateTo(e.target.value?new Date(e.target.value+'T12:00:00'):undefined)}/></div>}</div>}<Button variant="ghost" className="w-full min-h-11" onClick={()=>{setSearch('');setFilterStatus('todos');setFilterPeriod('todos');setFilterClient('todos');setFilterPriority('todos');setFilterAssignee('todos');setFilterArea('todos');setDateFrom(undefined);setDateTo(undefined);setSort('prazo');setHistoryPeriod('semana');setHistoryFrom('');setHistoryTo('')}}>Limpar filtros</Button></PopoverContent></Popover></div>
       {view==='historico'&&<div className="flex gap-2 flex-wrap items-end"><div><Label htmlFor="task-history-period">Período de encerramento</Label><select id="task-history-period" value={historyPeriod} onChange={e=>setHistoryPeriod(e.target.value)} className="block h-10 rounded-md bg-secondary border px-2 text-sm"><option value="semana">Esta semana</option><option value="anterior">Semana passada</option><option value="mes">Este mês</option><option value="todos">Todo o histórico</option><option value="sem_data">Sem data registrada</option><option value="custom">Período personalizado</option></select></div>{historyPeriod==='custom'&&<><Input aria-label="Encerradas a partir de" type="date" value={historyFrom} onChange={e=>setHistoryFrom(e.target.value)} className="w-40"/><Input aria-label="Encerradas até" type="date" value={historyTo} onChange={e=>setHistoryTo(e.target.value)} className="w-40"/></>}</div>}
       {(view==='tabela'||view==='quadro')&&<div className="flex gap-1 flex-wrap" aria-label="Atalhos de prazo">{[{key:'todos',label:'Disponíveis'},{key:'vencidas',label:'Atrasadas'},{key:'hoje',label:'Hoje'}].map(chip=><Button key={chip.key} variant={filterPeriod===chip.key?'secondary':'ghost'} className="min-h-9 h-9 text-xs" onClick={()=>setFilterPeriod(chip.key)}>{chip.label} ({quickCounts[chip.key as keyof typeof quickCounts]})</Button>)}</div>}
+      {(view==='tabela'||view==='quadro')&&<form className="flex gap-2" onSubmit={e=>{e.preventDefault();void quickAdd()}}><div className="relative flex-1"><Plus className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"/><Input aria-label="Adicionar tarefa rápida" placeholder="Adicionar tarefa… (digite e aperte Enter)" maxLength={290} value={quickTitle} onChange={e=>setQuickTitle(e.target.value)} className="pl-9 h-11"/></div>{quickTitle.trim()&&<Button type="submit" disabled={saving} className="min-h-11">Adicionar</Button>}</form>}
       {view==='tabela'&&<><TaskBulkActions selfId={userId||'self'} selfName={selfName} count={filtered.filter(t=>selected.has(t.id)).length} busy={mutating||saving} onClear={()=>setSelected(new Set())} onApply={async patch=>{const ok=await applyPatch(filtered.filter(t=>selected.has(t.id)).map(t=>t.id),patch);if(ok)toast.success('Tarefas selecionadas atualizadas.');return ok}}/><TaskTable selfId={userId||'self'} selfName={selfName} tasks={filtered} clients={clients} subtasks={subtasks} groupBy={groupBy} selected={selected} busy={mutating||saving} onSelect={id=>setSelected(prev=>{const next=new Set(prev);if(next.has(id))next.delete(id);else next.add(id);return next})} onSelectAll={()=>setSelected(prev=>filtered.every(t=>prev.has(t.id))?new Set():new Set(filtered.map(t=>t.id)))} onUpdate={updateTask} onOpen={setDetailTask} onEdit={openEdit} onDuplicate={t=>void duplicate(t)} onDelete={requestDelete}/></>}
       {view==='calendario'&&<TaskCalendar tasks={filtered} onOpen={setDetailTask}/>}
       {/* Kanban board */}
@@ -408,19 +397,20 @@ export default function Tasks() {
                                 e.dataTransfer.effectAllowed = 'move';
                               }}
                               onDragEnd={() => { setDraggingId(null); setDragOverStatus(null); }}
-                              className={`rounded-lg p-3 bg-secondary/30 hover:bg-secondary/60 transition-all group border border-border/10 cursor-grab active:cursor-grabbing ${
+                              style={{borderLeftColor:t.priority==='alta'?'#f43f5e':t.priority==='média'?'#f59e0b':'#64748b'}}
+                              className={`rounded-lg p-3 bg-card hover:bg-secondary/40 shadow-sm transition-all group border border-l-[3px] cursor-grab active:cursor-grabbing ${
                                 draggingId === t.id ? 'opacity-40' : ''
                               }`}
                             >
                               <div className="flex flex-col gap-2 mb-2">
-                                <div
+                                <div className="flex items-start gap-2"><div className="mt-0.5"><TaskCheck status={t.status} title={t.title} disabled={mutating} onToggle={next=>void changeStatus(t,next)}/></div><div
                                   className="flex-1 min-w-0 cursor-pointer"
                                   onClick={() => setDetailTask(t)} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==='Enter')setDetailTask(t)}}
                                 >
                                   <h3 className={`font-medium text-sm text-foreground leading-snug ${t.status === 'concluída' || t.status === 'cancelada' ? 'line-through opacity-60' : ''}`}>
                                     {t.title}
                                   </h3>
-                                </div>
+                                </div></div>
                                 <div className="flex items-center gap-1 shrink-0">
                                   <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
@@ -449,7 +439,7 @@ export default function Tasks() {
                                 {t.recurrence && t.recurrence !== 'none' && (
                                   <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20 gap-1">
                                     <Repeat className="w-2.5 h-2.5" />
-                                    {recurrenceLabels[t.recurrence] || t.recurrence}
+                                    {recurrenceSummary(t)}
                                   </Badge>
                                 )}
                               </div>
@@ -504,7 +494,7 @@ export default function Tasks() {
       </>}
       {/* Detail Dialog */}
       <Dialog open={!!detailTask} onOpenChange={(o) => { if (!o) setDetailTask(null); }}>
-        <DialogContent className="bg-card border-border max-w-2xl max-h-[90dvh] overflow-y-auto flex flex-col">
+        <DialogContent className="bg-card border-border max-w-3xl max-h-[90dvh] overflow-y-auto flex flex-col max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none max-sm:border-0">
           {detailTask && (() => {
             const sc = statusConfig[detailTask.status] || statusConfig.pendente;
             const pc = priorityConfig[detailTask.priority] || priorityConfig.média;
@@ -514,23 +504,29 @@ export default function Tasks() {
 
             return (
               <>
-                <DialogHeader>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <DialogTitle className="text-lg flex-1 min-w-0 break-words">{detailTask.title}</DialogTitle><TaskActions title={detailTask.title} disabled={mutating} onEdit={()=>{setDetailTask(null);openEdit(detailTask)}} onDuplicate={()=>void duplicate(detailTask)} onDelete={()=>requestDelete(detailTask)}/>
-                    <Badge variant="outline" className={`text-[10px] ${sc.color}`}>{sc.label}</Badge>
-                    <Badge variant="outline" className={`text-[10px] ${pc.color}`}>{pc.label}</Badge>
+                <DialogHeader className="space-y-3 text-left">
+                  <div className="flex items-start gap-3 pr-8">
+                    <div className="mt-1"><TaskCheck status={detailTask.status} title={detailTask.title} disabled={mutating} onToggle={next=>void changeStatus(detailTask,next)}/></div>
+                    <DialogTitle className={`text-lg flex-1 min-w-0 break-words ${detailTask.status==='concluída'?'line-through text-muted-foreground':''}`}>{detailTask.title}</DialogTitle>
+                    <TaskActions title={detailTask.title} disabled={mutating} onEdit={()=>{setDetailTask(null);openEdit(detailTask)}} onDuplicate={()=>void duplicate(detailTask)} onDelete={()=>requestDelete(detailTask)}/>
                   </div>
-                  {detailTask.area&&<Badge variant="outline">{detailTask.area}</Badge>}
-                  {detailTask.assignee_name&&<p className="text-xs text-muted-foreground">Responsável: {detailTask.assignee_user_id===userId?selfName:(detailTask.assignee_name||'').includes('@')?'Responsável anterior':detailTask.assignee_name}</p>}
-                  {clientName && <p className="text-sm text-primary mt-1">{clientName}</p>}
-                  {(detailTask.start_date || detailTask.end_date) && (
-                    <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
-                      <Calendar className="w-3 h-3" />
-                      {detailTask.start_date && new Date(detailTask.start_date + 'T00:00:00').toLocaleDateString('pt-BR')}
-                      {detailTask.start_date && detailTask.end_date && ' → '}
-                      {detailTask.end_date && new Date(detailTask.end_date + 'T00:00:00').toLocaleDateString('pt-BR')}
-                    </p>
-                  )}
+                  {/* Campos editáveis direto na ficha (padrão ClickUp/Monday). */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    <label className="space-y-1"><span className="text-muted-foreground">Status</span><TaskStatusSelect disabled={mutating} label="Status" value={detailTask.status} onChange={status=>void changeStatus(detailTask,status)}/></label>
+                    <label className="space-y-1"><span className="text-muted-foreground">Prioridade</span><select disabled={mutating} aria-label="Prioridade" className="w-full h-11 rounded-md border bg-secondary/40 px-2" value={detailTask.priority} onChange={e=>void updateTask(detailTask,{priority:e.target.value})}><option value="alta">Alta</option><option value="média">Média</option><option value="baixa">Baixa</option></select></label>
+                    <label className="space-y-1"><span className="text-muted-foreground">Prazo</span><Input disabled={mutating} type="date" aria-label="Prazo" className="h-11 text-xs" value={detailTask.end_date||''} onChange={e=>void updateTask(detailTask,{end_date:e.target.value||null})}/></label>
+                    <label className="space-y-1"><span className="text-muted-foreground">Responsável</span><TaskAssigneeSelect disabled={mutating} label="Responsável" value={detailTask.assignee_user_id} legacyName={detailTask.assignee_user_id?undefined:detailTask.assignee_name} selfId={userId||'self'} selfName={selfName} onChange={id=>void updateTask(detailTask,{assignee_user_id:id,assignee_name:id?selfName:''})}/></label>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    {clientName&&<span className="text-primary">{clientName}</span>}
+                    {detailTask.area&&<span>{detailTask.area}</span>}
+                    {detailTask.start_date&&<span className="flex items-center gap-1"><Calendar className="w-3 h-3"/>Início {new Date(detailTask.start_date+'T00:00:00').toLocaleDateString('pt-BR')}</span>}
+                    {detailTask.recurrence&&detailTask.recurrence!=='none'&&<span className="flex items-center gap-1 text-foreground"><Repeat className="w-3 h-3"/>{recurrenceSummary(detailTask)}{recurrenceV2&&detailTask.recurrence_until?` até ${new Date(detailTask.recurrence_until+'T12:00:00Z').toLocaleDateString('pt-BR',{timeZone:'UTC'})}`:''}</span>}
+                  </div>
+                  {detailTask.recurrence&&detailTask.recurrence!=='none'&&!isClosedTask(detailTask)&&<div className="flex flex-wrap gap-2">
+                    {recurrenceV2&&<Button variant="outline" size="sm" className="min-h-10" disabled={mutating} onClick={()=>void changeStatus(detailTask,'cancelada')}>Pular esta vez</Button>}
+                    <Button variant="ghost" size="sm" className="min-h-10 text-muted-foreground" disabled={mutating} onClick={async()=>{if(await applyPatch([detailTask.id],{recurrence:'none'}))toast.success('Repetição encerrada. Esta tarefa continua, mas não gera a próxima.')}}>Parar de repetir</Button>
+                  </div>}
                 </DialogHeader>
 
                 {detailTask.description && (
@@ -623,7 +619,7 @@ export default function Tasks() {
       <AlertDialog open={!!deleting} onOpenChange={value=>{if(!value&&!mutating)setDeleting(null)}}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Excluir {deleting?.kind==='task'?'tarefa':deleting?.kind==='attachment'?'anexo':'comentário'}?</AlertDialogTitle><AlertDialogDescription>“{deleting?.title}” será removido permanentemente.{deleting?.kind==='task'?' As subtarefas, comentários e vínculos de anexos desta tarefa também serão removidos. Clientes e outras tarefas serão mantidos.':' A tarefa principal será mantida.'}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={mutating}>Cancelar</AlertDialogCancel><AlertDialogAction disabled={mutating} onClick={e=>{e.preventDefault();void executeDelete()}}>Confirmar exclusão</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
       {/* Create/Edit Dialog */}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="bg-card border-border max-h-[90vh] overflow-y-auto">
+        <DialogContent className="bg-card border-border max-w-xl max-h-[90dvh] overflow-y-auto max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none max-sm:border-0">
           <DialogHeader>
             <DialogTitle>{editing ? 'Editar Tarefa' : 'Nova Tarefa'}</DialogTitle>
           </DialogHeader>
@@ -679,138 +675,8 @@ export default function Tasks() {
                 <Input aria-label="Data de entrega" type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} className="bg-secondary/50 border-border/50 mt-1" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-muted-foreground text-sm flex items-center gap-1.5"><Repeat className="w-3.5 h-3.5" /> Recorrência</Label>
-                <Select value={form.recurrence} onValueChange={(v) => setForm({ ...form, recurrence: v })}>
-                  <SelectTrigger className="bg-secondary/50 border-border/50 mt-1"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {Object.entries(recurrenceLabels).map(([key, label]) => (
-                      <SelectItem key={key} value={key}>{label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {form.recurrence !== 'none' && (
-                <div>
-                  <Label className="text-muted-foreground text-sm">Intervalo (a cada)</Label>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={1000}
-                    value={form.recurrence_interval}
-                    onChange={(e) => setForm({ ...form, recurrence_interval: Math.max(1, Number(e.target.value) || 1) })}
-                    className="bg-secondary/50 border-border/50 mt-1"
-                  />
-                </div>
-              )}
-            </div>
-            {form.recurrence === 'weekly' && (
-              <div>
-                <Label className="text-muted-foreground text-sm">Dias da semana</Label>
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {weekDayLabels.map((wd) => {
-                    const active = form.recurrence_days.includes(wd.value);
-                    return (
-                      <button
-                        type="button"
-                        key={wd.value}
-                        onClick={() => {
-                          const next = active
-                            ? form.recurrence_days.filter((d) => d !== wd.value)
-                            : [...form.recurrence_days, wd.value];
-                          setForm({ ...form, recurrence_days: next });
-                        }}
-                        className={cn(
-                          'px-3 py-1.5 rounded-md text-xs font-medium border transition-all',
-                          active
-                            ? 'bg-primary text-primary-foreground border-primary'
-                            : 'bg-secondary/50 text-muted-foreground border-border/50 hover:border-primary/50',
-                        )}
-                        title={wd.full}
-                      >
-                        {wd.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-1.5">
-                  Selecione um ou mais dias. A próxima ocorrência cairá no próximo dia escolhido.
-                </p>
-              </div>
-            )}
-            {form.recurrence === 'monthly' && (
-              <div>
-                <Label className="text-muted-foreground text-sm">Dias do mês</Label>
-                <div className="grid grid-cols-7 gap-1.5 mt-2">
-                  {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => {
-                    const active = form.recurrence_days.includes(day);
-                    return (
-                      <button
-                        type="button"
-                        key={day}
-                        onClick={() => {
-                          const next = active
-                            ? form.recurrence_days.filter((d) => d !== day)
-                            : [...form.recurrence_days, day];
-                          setForm({ ...form, recurrence_days: next });
-                        }}
-                        className={cn(
-                          'h-8 rounded-md text-xs font-medium border transition-all',
-                          active
-                            ? 'bg-primary text-primary-foreground border-primary'
-                            : 'bg-secondary/50 text-muted-foreground border-border/50 hover:border-primary/50',
-                        )}
-                      >
-                        {day}
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-1.5">
-                  Selecione um ou mais dias do mês para repetir.
-                </p>
-              </div>
-            )}
-            {form.recurrence === 'yearly' && (
-              <div>
-                <Label className="text-muted-foreground text-sm">Meses do ano</Label>
-                <div className="grid grid-cols-6 gap-1.5 mt-2">
-                  {monthLabels.map((m, idx) => {
-                    const active = form.recurrence_days.includes(idx);
-                    return (
-                      <button
-                        type="button"
-                        key={idx}
-                        onClick={() => {
-                          const next = active
-                            ? form.recurrence_days.filter((d) => d !== idx)
-                            : [...form.recurrence_days, idx];
-                          setForm({ ...form, recurrence_days: next });
-                        }}
-                        className={cn(
-                          'h-8 rounded-md text-xs font-medium border transition-all',
-                          active
-                            ? 'bg-primary text-primary-foreground border-primary'
-                            : 'bg-secondary/50 text-muted-foreground border-border/50 hover:border-primary/50',
-                        )}
-                      >
-                        {m}
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-1.5">
-                  Selecione os meses em que a tarefa deve repetir.
-                </p>
-              </div>
-            )}
-            {form.recurrence !== 'none' && (
-              <p className="text-xs text-muted-foreground">
-                Ao marcar como concluída, uma nova ocorrência será criada automaticamente com as datas avançadas.
-              </p>
-            )}
-            <Button disabled={saving} onClick={save} className="w-full neon-glow">Salvar</Button>
+            <TaskRecurrenceFields form={form} onChange={patch=>setForm(f=>({...f,...patch}))}/>
+            <Button disabled={saving} onClick={save} className="w-full min-h-11">{saving?'Salvando…':'Salvar'}</Button>
           </div>
         </DialogContent>
       </Dialog>
