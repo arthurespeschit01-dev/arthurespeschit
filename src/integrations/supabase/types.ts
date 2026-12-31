@@ -1056,6 +1056,8 @@ export type Database = {
           recurrence: string
           recurrence_days: Json
           recurrence_interval: number
+          recurrence_mode: string
+          recurrence_until: string | null
           start_date: string | null
           status: string
           title: string
@@ -1078,6 +1080,8 @@ export type Database = {
           recurrence?: string
           recurrence_days?: Json
           recurrence_interval?: number
+          recurrence_mode?: string
+          recurrence_until?: string | null
           start_date?: string | null
           status?: string
           title: string
@@ -1100,6 +1104,8 @@ export type Database = {
           recurrence?: string
           recurrence_days?: Json
           recurrence_interval?: number
+          recurrence_mode?: string
+          recurrence_until?: string | null
           start_date?: string | null
           status?: string
           title?: string

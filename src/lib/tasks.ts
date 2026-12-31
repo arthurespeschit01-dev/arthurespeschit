@@ -2,11 +2,11 @@ import {taskDay,isClosedTask} from '@/lib/taskViews';
 export interface Task {
  id:string;title:string;description:string|null;status:string;priority:string;
  start_date:string|null;end_date:string|null;client_id:string|null;created_at:string;closed_at:string|null;
- recurrence:string;recurrence_interval:number;recurrence_days:number[];assignee_name:string;recurrence_of:string|null;assignee_user_id:string|null;area:string;recurrence_anchor:string|null;
+ recurrence:string;recurrence_interval:number;recurrence_days:number[];assignee_name:string;recurrence_of:string|null;assignee_user_id:string|null;area:string;recurrence_anchor:string|null;recurrence_until?:string|null;recurrence_mode?:string;
 }
 export interface TaskSubtask {id:string;user_id:string;task_id:string;title:string;completed:boolean;position:number;created_at:string;updated_at:string}
 export interface TaskClient {id:string;name:string;status:string|null}
-export type TaskPatch={status?:string;priority?:string;end_date?:string|null;assignee_name?:string;assignee_user_id?:string|null;area?:string};
+export type TaskPatch={recurrence?:string;status?:string;priority?:string;end_date?:string|null;assignee_name?:string;assignee_user_id?:string|null;area?:string};
 export const taskStatuses:Record<string,string>={pendente:'Pendente','em andamento':'Em Andamento','concluída':'Concluída',cancelada:'Cancelada'};
 export const taskAreas=['Tráfego','Design','Edição','Conteúdo','Atendimento','Comercial','Gestão','Outros'];
 export const taskStatusColors:Record<string,{backgroundColor:string;color:string}>={pendente:{backgroundColor:'#64748b',color:'#ffffff'},'em andamento':{backgroundColor:'#fbbf24',color:'#422006'},'concluída':{backgroundColor:'#34d399',color:'#052e16'},cancelada:{backgroundColor:'#fb7185',color:'#4c0519'}};
