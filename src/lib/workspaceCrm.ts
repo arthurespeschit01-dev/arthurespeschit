@@ -75,3 +75,11 @@ export function leadSummary(leads: WorkspaceLead[], stages: WorkspaceStage[], fr
     wonValue: sum("won"),
   };
 }
+
+// Marcadores que o webhook grava no lugar de mídia viram texto legível.
+const placeholders: Record<string, string> = {
+  "[anexo]": "Anexo", "[audio]": "Áudio", "[image]": "Imagem", "[imagem]": "Imagem", "[video]": "Vídeo",
+  "[document]": "Documento", "[documento]": "Documento", "[sticker]": "Figurinha",
+  "[unsupported]": "Mensagem não suportada", "[location]": "Localização", "[contacts]": "Contato",
+};
+export const messageLabel = (body: string) => placeholders[body] || body;

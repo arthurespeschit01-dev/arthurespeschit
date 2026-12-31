@@ -16,7 +16,7 @@ import {
   type WorkspacePipeline,
   type WorkspaceStage,
 } from "@/lib/clientWorkspaces";
-import { contactKey, initials } from "@/lib/workspaceCrm";
+import { contactKey, initials, messageLabel } from "@/lib/workspaceCrm";
 // Avatar com as iniciais (a API oficial do WhatsApp não entrega foto de perfil), cor fixa por contato.
 const COLORS = ["bg-violet-600", "bg-sky-600", "bg-emerald-600", "bg-amber-600", "bg-rose-600", "bg-indigo-600", "bg-teal-600", "bg-fuchsia-600"];
 function Avatar({ name, seed, size = "h-10 w-10 text-sm" }: { name: string; seed: string; size?: string }) {
@@ -267,7 +267,7 @@ export default function WorkspaceConversations({
                             </span>
                             <span className="block text-xs text-muted-foreground truncate mt-0.5">
                               {m.direction === "saida" ? "Você: " : ""}
-                              {m.body === "[anexo]" ? "Anexo" : m.body === "[audio]" ? "Áudio" : m.body === "[image]" || m.body === "[imagem]" ? "Imagem" : m.body}
+                              {messageLabel(m.body)}
                             </span>
                           </span>
                         </>
@@ -391,7 +391,7 @@ export default function WorkspaceConversations({
                     />
                   )}
                   {!(m.media_path && /^\[(anexo|audio|imagem|video|documento|image|document)\]$/.test(m.body)) && (
-                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                    <p className="whitespace-pre-wrap break-words">{messageLabel(m.body)}</p>
                   )}
                   <p className="text-[10px] opacity-80 mt-1">
                     {dateLabel(m.created_at)}

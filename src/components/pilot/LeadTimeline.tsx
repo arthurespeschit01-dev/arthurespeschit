@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { requireRows, workspaceDb, workspaceError, type WorkspaceLead } from "@/lib/clientWorkspaces";
 import { dateLabel, workspaceOperation, type TeamMember } from "@/lib/workspaceCommercial";
-import { whatsappDigits } from "@/lib/workspaceCrm";
+import { whatsappDigits, messageLabel } from "@/lib/workspaceCrm";
 import WorkspaceMessageAsset from "./WorkspaceMessageAsset";
 
 // Linha do tempo do lead no estilo Kommo/RD: conversa do WhatsApp, notas, tarefas e mudanças num só lugar,
@@ -128,7 +128,7 @@ export default function LeadTimeline({
           i.kind === "msg" ? (
             <div key={"m" + i.id} className={`max-w-[85%] w-fit rounded-lg p-2 text-sm ${i.direction === "saida" ? "ml-auto bg-primary text-primary-foreground" : "bg-card border"}`}>
               {i.media_path && <WorkspaceMessageAsset workspace={workspace} path={i.media_path} />}
-              {!(i.media_path && /^\[\w+\]$/.test(i.body)) && <p className="whitespace-pre-wrap break-words">{i.body}</p>}
+              {!(i.media_path && /^\[\w+\]$/.test(i.body)) && <p className="whitespace-pre-wrap break-words">{messageLabel(i.body)}</p>}
               <p className="text-[10px] opacity-80">
                 {dateLabel(i.at)} {i.direction === "saida" && <span title={i.delivery_error || ""}>{tick(i.delivery_status)}</span>}
               </p>
