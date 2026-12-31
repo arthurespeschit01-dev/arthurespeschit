@@ -53,7 +53,7 @@ export default function AgencyCalendar({
   const [canWrite, setCanWrite] = useState(false),
     [canManage, setCanManage] = useState(false),
     [google, setGoogle] = useState(false),
-    [view, setView] = useState<"calendar" | "list">("calendar");
+    [view, setView] = useState<"calendar" | "list">(() => (window.innerWidth < 768 ? "list" : "calendar"));
   const [events, setEvents] = useState<Appointment[]>([]);
   const [googleEvents, setGoogleEvents] = useState<GoogleEvent[]>([]);
   const [clients, setClients] = useState<

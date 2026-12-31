@@ -320,7 +320,7 @@ export function LeadDialog({
   const lostReason = String(lead?.attributes?.lost_reason || "");
   return (
     <Dialog open onOpenChange={(v) => !v && !busy && onClose()}>
-      <DialogContent className={lead ? "max-w-[min(96vw,1500px)] w-full h-[92dvh] flex flex-col overflow-hidden" : "max-w-2xl max-h-[92dvh] overflow-y-auto"}>
+      <DialogContent className={lead ? "max-w-[min(96vw,1500px)] w-full h-[100dvh] md:h-[92dvh] max-md:max-w-none max-md:rounded-none max-md:border-0 flex flex-col overflow-y-auto md:overflow-hidden" : "max-w-2xl max-h-[92dvh] overflow-y-auto max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none"}>
         <DialogHeader>
           <DialogTitle>
             {lead ? lead.name : "Novo lead"}
@@ -384,8 +384,8 @@ export function LeadDialog({
             {error}
           </p>
         )}
-        <div className={lead ? "grid md:grid-cols-[360px_minmax(0,1fr)] gap-6 flex-1 min-h-0" : ""}>
-          <div className={lead ? "min-w-0 overflow-y-auto pr-1" : "min-w-0"}>
+        <div className={lead ? "grid md:grid-cols-[360px_minmax(0,1fr)] gap-6 md:flex-1 md:min-h-0" : ""}>
+          <div className={lead ? "min-w-0 md:overflow-y-auto pr-1" : "min-w-0"}>
             {!lead && !!contacts.data?.length && (
               <div className="mb-4">
                 <Label htmlFor="lead-from-chat">Escolher das conversas</Label>
@@ -594,6 +594,8 @@ export function LeadDialog({
             </form>
           </div>
           {lead && (
+            // No celular a conversa vem primeiro e ocupa a tela; os dados ficam abaixo.
+            <div className="order-first md:order-none h-[72dvh] md:h-auto min-h-0 flex flex-col">
             <LeadTimeline
               workspace={workspace}
               lead={lead}
@@ -605,6 +607,7 @@ export function LeadDialog({
                   .map((k) => `${historyFields[k]}: ${describe(k, before[k])} → ${describe(k, after[k])}`)
               }
             />
+            </div>
           )}
         </div>
       </DialogContent>

@@ -596,6 +596,8 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
           <p className="text-sm text-muted-foreground mt-1">
             {section === "crm"
               ? "CRM da empresa"
+              : embedded && section === "conversas"
+                ? "WhatsApp da empresa"
               : section === "settings"
                 ? "Configurações da subconta"
                 : (
@@ -883,14 +885,14 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
                 <div
                   className={
                     (crmView !== "kanban" ? "hidden " : "") +
-                    "flex gap-3 overflow-x-auto pb-2 items-stretch h-[calc(100dvh-17rem)] min-h-[420px]"
+                    "flex gap-3 overflow-x-auto pb-2 items-stretch h-[calc(100dvh-17rem)] min-h-[420px] snap-x snap-mandatory md:snap-none"
                   }
                   aria-label="Pipeline da empresa"
                 >
                   {stages.map((s, si) => (
                     <section
                       key={s.id}
-                      className="w-[300px] shrink-0 max-w-[85vw] rounded-lg border bg-card/60 flex flex-col min-h-0"
+                      className="w-[300px] shrink-0 max-w-[85vw] snap-start rounded-lg border bg-card/60 flex flex-col min-h-0"
                       style={{ backgroundImage: `linear-gradient(to bottom, ${stageColor(s, si)}1f, transparent 140px)` }}
                       onDragOver={(e) => enabled && e.preventDefault()}
                       onDrop={(e) => {

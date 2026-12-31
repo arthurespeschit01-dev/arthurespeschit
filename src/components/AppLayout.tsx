@@ -256,7 +256,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="ml-auto flex items-center gap-2 sm:gap-3 min-w-0">
               <ThemeToggle />
               <NotificationBar />
-              <span className="text-sm text-muted-foreground truncate max-w-[140px] sm:max-w-[220px] md:max-w-none">{user?.email}</span>
+              <span className="hidden sm:inline text-sm text-muted-foreground truncate sm:max-w-[220px] md:max-w-none">{user?.email}</span>
               {(() => {
                 const isGoogle =
                   user?.app_metadata?.provider === 'google' ||

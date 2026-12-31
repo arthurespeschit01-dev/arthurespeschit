@@ -48,15 +48,6 @@ export default function AgencyWorkspaceSettings({
               {commercial ? "Voltar ao Comercial" : "Todas as configurações"}
             </Link>
           </Button>
-          <Button asChild>
-            <Link to="/configuracoes/conta">Conta e equipe</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/comercial/crm">CRM da Central</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/comercial/formularios">Formulários da Central</Link>
-          </Button>
         </div>
       </div>
       <WorkspaceCommercial

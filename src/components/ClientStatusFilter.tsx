@@ -31,7 +31,9 @@ export default function ClientStatusFilter({
               ? "Ativos"
               : status === "Pausado"
                 ? "Pausados"
-                : "Encerrados"}
+                : status === "Aguardando início"
+                  ? "Aguardando início"
+                  : "Encerrados"}
         </Button>
       ))}
     </div>
