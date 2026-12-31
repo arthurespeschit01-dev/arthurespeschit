@@ -83,3 +83,14 @@ const placeholders: Record<string, string> = {
   "[unsupported]": "Mensagem não suportada", "[location]": "Localização", "[contacts]": "Contato",
 };
 export const messageLabel = (body: string) => placeholders[body] || body;
+
+// Etapa com a cor padrão de fábrica ganha uma cor própria só na tela; cor escolhida pelo usuário é respeitada.
+const stagePalette = ["#8b5cf6", "#3b82f6", "#06b6d4", "#f59e0b", "#ec4899", "#14b8a6"];
+export const stageColor = (s: { color: string; kind?: string | null }, index: number) =>
+  s.color.toLowerCase() !== "#8b5cf6"
+    ? s.color
+    : s.kind === "won"
+      ? "#22c55e"
+      : s.kind === "lost"
+        ? "#ef4444"
+        : stagePalette[index % stagePalette.length];

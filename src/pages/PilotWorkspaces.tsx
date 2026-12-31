@@ -57,8 +57,7 @@ import {
   leadSummary,
   relativeTime,
   sourceLabels,
-  whatsappDigits,
-} from "@/lib/workspaceCrm";
+  whatsappDigits, stageColor } from "@/lib/workspaceCrm";
 import type { TeamMember } from "@/lib/workspaceCommercial";
 function Menu({
   label,
@@ -869,10 +868,11 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
                   }
                   aria-label="Pipeline da empresa"
                 >
-                  {stages.map((s) => (
+                  {stages.map((s, si) => (
                     <section
                       key={s.id}
-                      className="w-[300px] shrink-0 max-w-[85vw] rounded-lg bg-secondary/40 flex flex-col min-h-0"
+                      className="w-[300px] shrink-0 max-w-[85vw] rounded-lg border bg-card/60 flex flex-col min-h-0"
+                      style={{ backgroundImage: `linear-gradient(to bottom, ${stageColor(s, si)}1f, transparent 140px)` }}
                       onDragOver={(e) => enabled && e.preventDefault()}
                       onDrop={(e) => {
                         e.preventDefault();
@@ -885,13 +885,16 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
                     >
                       <header
                         className="border-t-2 rounded-t-lg px-3 py-2.5 flex items-center justify-between gap-2"
-                        style={{ borderColor: s.color }}
+                        style={{ borderColor: stageColor(s, si) }}
                       >
-                        <h2 className="font-semibold text-sm break-words">
+                        <h2 className="font-semibold text-sm break-words flex items-center gap-2">
+                          <span className="h-2 w-2 rounded-full shrink-0" style={{ background: stageColor(s, si) }} />
                           {s.name}
+                          <span className="rounded-full bg-background/60 px-1.5 text-[11px] font-medium text-muted-foreground">
+                            {shown.filter((l) => l.stage_id === s.id).length}
+                          </span>
                         </h2>
                         <span className="text-xs text-muted-foreground text-right">
-                          {shown.filter((l) => l.stage_id === s.id).length}
                           <span className="block">
                             {money(
                               shown
@@ -914,7 +917,7 @@ function WorkspaceView({ embedded }: { embedded?: { workspaceId: string; section
                               onClick={(e) => {
                                 if (!(e.target as HTMLElement).closest("button,select,a,[role=menuitem]")) setLeadDialog(l);
                               }}
-                              className="rounded-md border bg-card p-3 space-y-2 cursor-pointer hover:border-primary/50 transition-colors"
+                              className="rounded-md border bg-card p-3 space-y-2 cursor-pointer shadow-sm hover:border-primary/50 hover:-translate-y-px hover:shadow-md transition"
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <button

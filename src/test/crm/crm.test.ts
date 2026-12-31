@@ -55,3 +55,12 @@ describe("messageLabel", () => {
     expect(messageLabel("oi")).toBe("oi");
   });
 });
+
+import { stageColor } from "@/lib/workspaceCrm";
+describe("stageColor", () => {
+  it("respeita cor escolhida e dá cor própria à padrão", () => {
+    expect(stageColor({ color: "#123456" }, 0)).toBe("#123456");
+    expect(stageColor({ color: "#8B5CF6", kind: "won" }, 3)).toBe("#22c55e");
+    expect(stageColor({ color: "#8b5cf6", kind: "open" }, 1)).toBe("#3b82f6");
+  });
+});
